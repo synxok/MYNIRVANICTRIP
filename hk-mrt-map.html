@@ -176,16 +176,16 @@
     border-color: var(--ink);
   }
 
-  /* ===== 精簡圖層與路線篩選面板 ===== */
+  /* ===== 路線篩選彈窗（含固定置頂 sticky 標題列與關閉鈕） ===== */
   .legend-panel {
     position: fixed;
     top: 44px;
     right: 8px;
-    width: min(292px, calc(100vw - 16px));
+    width: min(296px, calc(100vw - 16px));
     max-height: calc(100vh - 54px);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 11px 12px;
+    padding: 0 12px 12px;
     background: var(--surface);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -196,6 +196,46 @@
     display: none;
   }
   .legend-panel.open { display: block; }
+
+  .legend-sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 -12px 8px;
+    padding: 9px 12px 8px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid #DCEDF8;
+  }
+
+  .legend-sticky-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+
+  .legend-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #D7EFFC;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .legend-close:hover { background: #C2E5FA; }
 
   .legend-section-title {
     display: flex;
@@ -332,6 +372,13 @@
     font-size: 10px;
     line-height: 1.5;
     color: var(--ink-muted);
+  }
+  .disclaimer-credit {
+    margin-top: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.02em;
   }
 
   /* ===== 精簡右下角視角與縮放按鈕 ===== */
@@ -595,6 +642,13 @@
     letter-spacing: 0.04em;
     pointer-events: none;
   }
+  .map-credit-text {
+    font-size: 34px;
+    font-weight: 700;
+    fill: #4A6E8C;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+  }
 
   .selected-ring {
     fill: none;
@@ -746,8 +800,13 @@
     <button id="legendToggle" class="icon-btn" type="button">路線篩選</button>
   </header>
 
-  <!-- 圖層開關與路線篩選面板 -->
-  <aside id="legendPanel" class="legend-panel">
+  <!-- 圖層開關與路線篩選面板（含 sticky 固定置頂標題列與關閉鍵） -->
+  <aside id="legendPanel" class="legend-panel" aria-label="圖層與路線篩選">
+    <div class="legend-sticky-head">
+      <span class="legend-sticky-title">圖層與路線篩選</span>
+      <button id="legendClose" class="legend-close" type="button" aria-label="關閉路線篩選">×</button>
+    </div>
+
     <div class="legend-section-title">
       <span>圖層快速開關</span>
     </div>
@@ -769,7 +828,8 @@
     <div id="lrLegendGrid" class="lr-grid"></div>
 
     <div class="disclaimer">
-      本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。
+      <div>本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。</div>
+      <div class="disclaimer-credit">Illustrated by Lynn Tu, 2027</div>
     </div>
   </aside>
 
@@ -1548,7 +1608,7 @@
     const discG = el('g', { id: 'map-disclaimer-group', class: 'map-disclaimer-group' }, layerExtra);
     el('rect', {
       id: 'map-disclaimer-rect',
-      x: 0, y: 0, width: 3160, height: 104, rx: 52, ry: 52,
+      x: 0, y: 0, width: 3160, height: 152, rx: 44, ry: 44,
       class: 'map-disclaimer-box'
     }, discG);
     const discTxt = el('text', {
@@ -1557,6 +1617,12 @@
       class: 'map-disclaimer-text'
     }, discG);
     discTxt.textContent = '本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。';
+    const creditTxt = el('text', {
+      id: 'map-credit-txt',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-credit-text'
+    }, discG);
+    creditTxt.textContent = 'Illustrated by Lynn Tu, 2027';
   }
 
   /* =========================================================
@@ -1737,30 +1803,36 @@
       minX = 0; minY = 0; maxX = MAP_W; maxY = MAP_H - 180;
     }
 
-    const PAD_X = 125;
+    const PAD_X = 130;
     const PAD_TOP = 115;
-    const DISC_GAP = 105;
-    const DISC_H = 104;
-    const PAD_BOTTOM = 75;
+    const DISC_TOP_GAP = 42;  // 收緊與上方站點的安全距離，將聲明與署名略往上提
+    const DISC_H = 152;       // 容納免責聲明＋繪製署名兩行並列
+    const PAD_BOTTOM = 215;   // 加大區塊下方至海報底框的留白緩衝，避免貼底或被右下角按鈕遮擋
 
     const px = Math.floor(minX - PAD_X);
     const py = Math.floor(minY - PAD_TOP);
     const pw = Math.ceil((maxX - minX) + PAD_X * 2);
-    const discY = Math.round(maxY + DISC_GAP);
-    const ph = Math.ceil((discY + DISC_H / 2 + PAD_BOTTOM) - py);
+    const discRectY = Math.round(maxY + DISC_TOP_GAP);
+    const ph = Math.ceil((discRectY + DISC_H + PAD_BOTTOM) - py);
 
     posterBounds = { x: px, y: py, w: pw, h: ph };
 
-    const discRect = document.getElementById('map-disclaimer-rect');
-    const discTxt  = document.getElementById('map-disclaimer-txt');
+    const discRect  = document.getElementById('map-disclaimer-rect');
+    const discTxt   = document.getElementById('map-disclaimer-txt');
+    const creditTxt = document.getElementById('map-credit-txt');
     if (discRect && discTxt) {
       const boxW = Math.min(3160, pw - 160);
+      const centerX = (px + pw / 2).toFixed(1);
       discRect.setAttribute('x', (px + (pw - boxW) / 2).toFixed(1));
-      discRect.setAttribute('y', (discY - DISC_H / 2).toFixed(1));
+      discRect.setAttribute('y', discRectY.toFixed(1));
       discRect.setAttribute('width', boxW.toFixed(1));
       discRect.setAttribute('height', DISC_H.toFixed(1));
-      discTxt.setAttribute('x', (px + pw / 2).toFixed(1));
-      discTxt.setAttribute('y', (discY + 15).toFixed(1));
+      discTxt.setAttribute('x', centerX);
+      discTxt.setAttribute('y', (discRectY + 62).toFixed(1));
+      if (creditTxt) {
+        creditTxt.setAttribute('x', centerX);
+        creditTxt.setAttribute('y', (discRectY + 118).toFixed(1));
+      }
     }
 
     const bgRect    = document.getElementById('poster-bg');
@@ -2026,8 +2098,7 @@
   viewport.addEventListener('click', () => {
     if (hasMoved) return;
     closeSheet();
-    legendPanel.classList.remove('open');
-    legendToggle.classList.remove('active');
+    closeLegend();
   });
 
   window.addEventListener('resize', () => {
@@ -2179,6 +2250,12 @@
   // 路線篩選抽屜（10 條重鐵 ＋ 12 條輕鐵）
   const legendToggle    = document.getElementById('legendToggle');
   const legendPanel     = document.getElementById('legendPanel');
+  const legendClose     = document.getElementById('legendClose');
+
+  function closeLegend() {
+    legendPanel.classList.remove('open');
+    legendToggle.classList.remove('active');
+  }
   const heavyLegendList = document.getElementById('heavyLegendList');
   const lrLegendGrid    = document.getElementById('lrLegendGrid');
   let activeLineFilter  = null;
@@ -2247,6 +2324,11 @@
     e.stopPropagation();
     const isOpen = legendPanel.classList.toggle('open');
     legendToggle.classList.toggle('active', isOpen);
+  });
+
+  legendClose.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeLegend();
   });
 
   document.getElementById('legendReset').addEventListener('click', () => {

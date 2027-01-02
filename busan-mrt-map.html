@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>釜山互動式地鐵與輕電鐵極簡拓樸圖（2027 iframe 精簡嵌入版）</title>
+<style>
+  :root {
+    --bg-mat: #D6ECF8;
+    --bg-paper: #EDF9FF;
+    --surface: rgba(255, 255, 255, 0.94);
+    --surface-solid: #FFFFFF;
+    --ink: #14283A;
+    --ink-muted: #4B6982;
+    --border: #B8DEF2;
+    --accent: #0E74B8;
+    --river-bank: #FFFFFF;
+    --river-water: #9FD9F8;
+    --shadow: 0 4px 16px rgba(20, 40, 58, 0.12);
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg-mat);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Inter", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ===== 精簡頂部控制列（專為 60–62vh iframe 顯示框設計） ===== */
+  .topbar {
+    position: fixed;
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .topbar > * { pointer-events: auto; }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 315px;
+  }
+
+  .search-input {
+    width: 100%;
+    height: 32px;
+    padding: 5px 28px 5px 12px;
+    font-size: 12px;
+    color: var(--ink);
+    background: var(--surface);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow);
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .search-input::placeholder { color: #7593AB; }
+  .search-input:focus { border-color: var(--accent); }
+
+  .search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background: #CFEAF8;
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .search-clear.visible { display: flex; }
+
+  .search-results {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    max-height: min(230px, calc(100vh - 54px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    display: none;
+    z-index: 45;
+  }
+  .search-results.open { display: block; }
+
+  .search-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 10px;
+    cursor: pointer;
+    border-bottom: 1px solid #E8F5FD;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .search-item:last-child { border-bottom: none; }
+  .search-item:hover, .search-item:active { background: #EAF7FF; }
+
+  .search-en {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    margin-left: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 115px;
+  }
+
+  .code-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5px 6px;
+    border-radius: 5px;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    height: 32px;
+    padding: 0 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .icon-btn.active {
+    background: var(--ink);
+    color: #FCFEFF;
+    border-color: var(--ink);
+  }
+
+  /* ===== 路線篩選彈窗（含固定置頂 sticky 標題列與關閉鈕） ===== */
+  .legend-panel {
+    position: fixed;
+    top: 44px;
+    right: 8px;
+    width: min(296px, calc(100vw - 16px));
+    max-height: calc(100vh - 54px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 12px 12px;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    z-index: 35;
+    display: none;
+  }
+  .legend-panel.open { display: block; }
+
+  .legend-sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 -12px 8px;
+    padding: 9px 12px 8px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid #DCEDF8;
+  }
+
+  .legend-sticky-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+
+  .legend-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #D7EFFC;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .legend-close:hover { background: #C2E5FA; }
+
+  .legend-section-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 4px 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .legend-reset {
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+
+  .layer-toggles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .layer-toggle {
+    padding: 5px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #FFFFFF;
+    color: var(--ink-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+  }
+  .layer-toggle.on {
+    background: #CBEBFF;
+    border-color: var(--accent);
+    color: #0E4D7A;
+  }
+
+  .legend-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .legend-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5.5px 8px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: rgba(255,255,255,0.84);
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 700;
+    transition: all 0.15s ease;
+  }
+  .legend-chip:hover { background: #E7F6FF; }
+  .legend-chip.active {
+    border-color: var(--ink);
+    background: #FFFFFF;
+    font-weight: 800;
+  }
+
+  .sys-tag {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1.5px 5px;
+    border-radius: 4px;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    min-width: 36px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .line-swatch {
+    width: 18px;
+    height: 5px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .disclaimer {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+  .disclaimer-credit {
+    margin-top: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+
+  /* ===== 精簡右下角控制按鈕（＋／－在上，市區／海雲台／全覽在最右下方） ===== */
+  .controls {
+    position: fixed;
+    right: 8px;
+    bottom: 8px;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .controls.hidden-by-sheet {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+  }
+
+  .zoom-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .ctrl-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s ease;
+  }
+  .ctrl-btn.at-limit {
+    opacity: 0.38;
+  }
+
+  .view-pills {
+    display: flex;
+    gap: 5px;
+  }
+  .view-pills .icon-btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  /* ===== SVG 畫布（外圍陪襯霧藍底 #D6ECF8 ＋ 內含 #EDF9FF 圓角海報邊框） ===== */
+  #viewport {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    background-color: var(--bg-mat);
+  }
+  #viewport:active { cursor: grabbing; }
+
+  #map-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* 圓角雙層海報邊框 */
+  .poster-bg {
+    fill: var(--bg-paper);
+    stroke: #7EBBE0;
+    stroke-width: 16;
+  }
+  .poster-inner-border {
+    fill: none;
+    stroke: #C2E4F7;
+    stroke-width: 4.5;
+    pointer-events: none;
+  }
+
+  /* 洛東江・水營江・釜山南海岸水藍帶 */
+  .river-bank-path {
+    fill: none;
+    stroke: var(--river-bank);
+    stroke-width: 148;
+    stroke-linecap: round;
+  }
+  .river-water-path {
+    fill: none;
+    stroke: var(--river-water);
+    stroke-width: 120;
+    stroke-linecap: round;
+  }
+  .suyeong-bank-path {
+    fill: none;
+    stroke: var(--river-bank);
+    stroke-width: 82;
+    stroke-linecap: round;
+  }
+  .suyeong-water-path {
+    fill: none;
+    stroke: var(--river-water);
+    stroke-width: 60;
+    stroke-linecap: round;
+  }
+  .coast-fill {
+    fill: #BCE5FA;
+    stroke: #FFFFFF;
+    stroke-width: 18;
+    stroke-linejoin: round;
+  }
+  .river-label {
+    font-size: 36px;
+    font-weight: 800;
+    fill: #2B7CB3;
+    letter-spacing: 0.22em;
+    pointer-events: none;
+  }
+  .sea-label {
+    font-size: 40px;
+    font-weight: 800;
+    fill: #2B7CB3;
+    letter-spacing: 0.24em;
+    pointer-events: none;
+  }
+
+  /* 軌道線條 */
+  .route-line {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: opacity 0.2s ease;
+  }
+  .lrt-ties {
+    fill: none;
+    stroke: #FFFFFF;
+    stroke-width: 6.2;
+    stroke-dasharray: 14 14;
+    stroke-linecap: butt;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .transfer-walk {
+    fill: none;
+    stroke: #567690;
+    stroke-width: 5.2;
+    stroke-dasharray: 10 10;
+    transition: opacity 0.2s ease;
+  }
+
+  .dimmed { opacity: 0.14 !important; }
+  .layer-hidden { display: none !important; }
+
+  .leader-line {
+    fill: none;
+    stroke: #5B7992;
+    stroke-width: 2.2;
+    stroke-dasharray: 4 4;
+    pointer-events: none;
+    opacity: 0.8;
+    transition: opacity 0.2s ease;
+  }
+
+  .station-group { cursor: pointer; transition: opacity 0.2s ease; }
+
+  /* 中英雙語放大常駐顯示（固定明亮淺藍 #EDF9FF 描邊光暈） */
+  .station-label {
+    font-size: 36.0px;
+    font-weight: 700;
+    fill: #132535;
+    paint-order: stroke;
+    stroke: #EDF9FF;
+    stroke-width: 10.5px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .station-code-mini {
+    font-size: 27.0px;
+    font-weight: 800;
+    fill: #2B5270;
+    pointer-events: none;
+  }
+  .station-en-label {
+    font-size: 30.8px;
+    font-weight: 600;
+    fill: #2F506B;
+    paint-order: stroke;
+    stroke: #EDF9FF;
+    stroke-width: 8.8px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .station-group.is-major .station-label {
+    font-size: 41.2px;
+    font-weight: 800;
+    fill: #0A1826;
+    stroke-width: 11.5px;
+  }
+  .station-group.is-major .station-code-mini {
+    font-size: 28.5px;
+  }
+  .station-group.is-major .station-en-label {
+    font-size: 33.8px;
+    font-weight: 700;
+    fill: #1C3B56;
+    stroke-width: 9.6px;
+  }
+  .station-group.is-lrt .station-label {
+    font-size: 31.5px;
+    font-weight: 700;
+    fill: #2C4159;
+    stroke-width: 8.8px;
+  }
+  .station-group.is-lrt .station-code-mini {
+    font-size: 23.5px;
+    fill: #4B6A88;
+  }
+  .station-group.is-lrt .station-en-label {
+    font-size: 26.8px;
+    font-weight: 600;
+    fill: #47627D;
+    stroke-width: 7.4px;
+  }
+
+  .map-disclaimer-box {
+    fill: rgba(255, 255, 255, 0.92);
+    stroke: #B2DAF0;
+    stroke-width: 3.5;
+  }
+  .map-disclaimer-text {
+    font-size: 42px;
+    font-weight: 700;
+    fill: #3A5A74;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+  }
+  .map-credit-text {
+    font-size: 34px;
+    font-weight: 700;
+    fill: #4A6E8C;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+  }
+
+  .selected-ring {
+    fill: none;
+    stroke: #162B3D;
+    stroke-width: 5.5;
+    stroke-dasharray: 9 6;
+    animation: spinRing 9s linear infinite;
+  }
+  @keyframes spinRing {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: 100; }
+  }
+
+  /* ===== 精簡底部車站資訊卡 ===== */
+  .sheet {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-width: 460px;
+    max-height: 48%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 auto;
+    padding: 11px 13px 12px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 10px 28px rgba(20, 40, 58, 0.18);
+    z-index: 40;
+    transform: translateY(135%);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sheet.open { transform: translateY(0); }
+
+  .sheet-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .sheet-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .sheet-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+
+  .sheet-sub {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .sheet-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #D7EFFC;
+    color: var(--ink-muted);
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .sheet-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
+  }
+
+  .meta-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2.5px 8px;
+    border-radius: 999px;
+    background: #E5F5FF;
+    color: #1F4766;
+  }
+
+  .transfer-box {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .transfer-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+  }
+
+  .transfer-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .transfer-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4.5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #ECF8FF;
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .transfer-btn:hover { background: #D7F0FF; }
+
+  .transfer-note {
+    font-size: 10px;
+    color: var(--ink-muted);
+    margin-top: 5px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 精簡頂部控制列 -->
+  <header class="topbar">
+    <div class="search-wrap">
+      <input id="searchInput" class="search-input" type="text" placeholder="搜尋中文、英文或站號（如 西面、海雲台、111、機場）" autocomplete="off" />
+      <button id="searchClear" class="search-clear" aria-label="清除">×</button>
+      <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <button id="legendToggle" class="icon-btn" type="button">路線篩選</button>
+  </header>
+
+  <!-- 圖層開關與路線篩選面板（含 sticky 固定置頂標題列與關閉鍵） -->
+  <aside id="legendPanel" class="legend-panel" aria-label="圖層與路線篩選">
+    <div class="legend-sticky-head">
+      <span class="legend-sticky-title">圖層與路線篩選</span>
+      <button id="legendClose" class="legend-close" type="button" aria-label="關閉路線篩選">×</button>
+    </div>
+
+    <div class="legend-section-title">
+      <span>圖層快速開關</span>
+    </div>
+    <div class="layer-toggles">
+      <button class="layer-toggle on" data-layer="metro" type="button">市區地鐵</button>
+      <button class="layer-toggle on" data-layer="lrt" type="button">輕電鐵</button>
+      <button class="layer-toggle on" data-layer="rail" type="button">東海線</button>
+    </div>
+
+    <div class="legend-section-title">
+      <span>6 條營運路線（點擊單線高亮）</span>
+      <button id="legendReset" class="legend-reset" type="button">顯示全部</button>
+    </div>
+    <div id="legendList" class="legend-list"></div>
+
+    <div class="disclaimer">
+      <div>本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。</div>
+      <div class="disclaimer-credit">Illustrated by Lynn Tu, 2027</div>
+    </div>
+  </aside>
+
+  <!-- SVG 互動畫布 -->
+  <main id="viewport">
+    <svg id="map-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="poster-shadow" x="-3%" y="-3%" width="106%" height="106%">
+          <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#14324A" flood-opacity="0.14" />
+        </filter>
+        <clipPath id="poster-clip">
+          <rect id="poster-clip-rect" x="0" y="0" width="8200" height="6000" rx="84" ry="84" />
+        </clipPath>
+      </defs>
+      <g id="world">
+        <g id="layer-frame">
+          <rect id="poster-bg" class="poster-bg" x="0" y="0" width="8200" height="6000" rx="84" ry="84" filter="url(#poster-shadow)" />
+        </g>
+        <g id="layer-water" clip-path="url(#poster-clip)"></g>
+        <g id="layer-lrt-lines"></g>
+        <g id="layer-lines"></g>
+        <g id="layer-transfers"></g>
+        <g id="layer-leaders"></g>
+        <g id="layer-lrt-stops"></g>
+        <g id="layer-stations"></g>
+        <g id="layer-labels-extra"></g>
+        <g id="layer-frame-overlay">
+          <rect id="poster-inner-border" class="poster-inner-border" x="28" y="28" width="8144" height="5944" rx="60" ry="60" />
+        </g>
+        <g id="layer-highlight"></g>
+      </g>
+    </svg>
+  </main>
+
+  <!-- 精簡右下角控制按鈕（＋／－在上，市區／海雲台／全覽置於最右下方） -->
+  <div id="controls" class="controls">
+    <div class="zoom-stack">
+      <button id="btnZoomIn" class="ctrl-btn" type="button" aria-label="放大">＋</button>
+      <button id="btnZoomOut" class="ctrl-btn" type="button" aria-label="縮小">－</button>
+    </div>
+    <div class="view-pills">
+      <button id="btnCore" class="icon-btn" type="button">市區</button>
+      <button id="btnEast" class="icon-btn" type="button">海雲台</button>
+      <button id="btnFit" class="icon-btn" type="button">全覽</button>
+    </div>
+  </div>
+
+  <!-- 精簡底部車站資訊卡 -->
+  <section id="sheet" class="sheet" aria-live="polite">
+    <div class="sheet-top">
+      <div>
+        <div id="sheetBadges" class="sheet-badges"></div>
+        <h2 id="sheetTitle" class="sheet-title"></h2>
+        <p id="sheetSub" class="sheet-sub"></p>
+      </div>
+      <button id="sheetClose" class="sheet-close" type="button" aria-label="關閉">×</button>
+    </div>
+    <div id="sheetTags" class="sheet-tags"></div>
+    <div id="transferBox" class="transfer-box" style="display:none;">
+      <div class="transfer-label">轉乘路線或步行連通車站</div>
+      <div id="transferList" class="transfer-list"></div>
+      <div id="transferNote" class="transfer-note"></div>
+    </div>
+  </section>
+
+<script>
+(() => {
+  /* =========================================================
+     1. 釜山 6 條營運軌道交通路線定義（2027 · 去商標純文字）
+     ========================================================= */
+  const LINES = {
+    l1:  { id: 'l1',  group: 'metro', sys: 'L1',  zh: '1號線',         name: 'Line 1',                  color: '#F06A00', width: 26.0 },
+    l2:  { id: 'l2',  group: 'metro', sys: 'L2',  zh: '2號線',         name: 'Line 2',                  color: '#00A84D', width: 26.0 },
+    l3:  { id: 'l3',  group: 'metro', sys: 'L3',  zh: '3號線',         name: 'Line 3',                  color: '#C28E0E', width: 24.5 },
+    l4:  { id: 'l4',  group: 'lrt',   sys: 'L4',  zh: '4號線 (輕電鐵)', name: 'Line 4 (Light Rail)',     color: '#217DCB', width: 16.0, style: 'lrt' },
+    bgl: { id: 'bgl', group: 'lrt',   sys: 'BGL', zh: '釜山金海輕電鐵', name: 'Busan-Gimhae Light Rail', color: '#8652A1', width: 16.0, style: 'lrt' },
+    dhl: { id: 'dhl', group: 'rail',  sys: 'DHL', zh: '東海線',         name: 'Donghae Line',            color: '#0054A6', width: 24.0 }
+  };
+
+  const SCALE_LAYOUT = 1.80;
+  const OFFSET_X = 340;
+  const OFFSET_Y = 230;
+  const MAP_W = Math.round(4150 * SCALE_LAYOUT) + OFFSET_X * 2;
+  const MAP_H = Math.round(3100 * SCALE_LAYOUT) + OFFSET_Y * 2;
+
+  const RAW_STATIONS    = [{"id":"L1_095","codes":["095"],"zh":"多大浦海水浴場","en":"Dadaepo Beach","lines":["l1"],"group":"metro","x":360,"y":2900,"dir":"l","major":true,"shape":"circle","tags":["🌅 多大浦海灘與夢幻夕陽噴泉"]},{"id":"L1_096","codes":["096"],"zh":"多大浦港","en":"Dadaepo Harbor","lines":["l1"],"group":"metro","x":403,"y":2823,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L1_097","codes":["097"],"zh":"納蓋","en":"Natgae","lines":["l1"],"group":"metro","x":447,"y":2747,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L1_098","codes":["098"],"zh":"新長林","en":"Sinjangnim","lines":["l1"],"group":"metro","x":490,"y":2670,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L1_099","codes":["099"],"zh":"長林","en":"Jangnim","lines":["l1"],"group":"metro","x":533,"y":2593,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L1_100","codes":["100"],"zh":"東枚","en":"Dongmae","lines":["l1"],"group":"metro","x":577,"y":2517,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L1_101","codes":["101"],"zh":"新平","en":"Sinpyeong","lines":["l1"],"group":"metro","x":620,"y":2440,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L1_102","codes":["102"],"zh":"下端","en":"Hadan","lines":["l1"],"group":"metro","x":720,"y":2380,"dir":"t","major":true,"shape":"circle","tags":[]},{"id":"L1_103","codes":["103"],"zh":"堂里","en":"Dangni","lines":["l1"],"group":"metro","x":843,"y":2380,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L1_104","codes":["104"],"zh":"沙下","en":"Saha","lines":["l1"],"group":"metro","x":966,"y":2380,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L1_105","codes":["105"],"zh":"槐亭","en":"Goejeong","lines":["l1"],"group":"metro","x":1089,"y":2380,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L1_106","codes":["106"],"zh":"大峙","en":"Daeti","lines":["l1"],"group":"metro","x":1212,"y":2380,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L1_107","codes":["107"],"zh":"西大新","en":"Seodaesin","lines":["l1"],"group":"metro","x":1335,"y":2380,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L1_108","codes":["108"],"zh":"東大新","en":"Dongdaesin","lines":["l1"],"group":"metro","x":1458,"y":2380,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L1_109","codes":["109"],"zh":"土城","en":"Toseong","lines":["l1"],"group":"metro","x":1581,"y":2380,"dir":"b","major":false,"shape":"circle","tags":["🎨 甘川洞文化村轉乘站"]},{"id":"L1_110","codes":["110"],"zh":"札嘎其","en":"Jagalchi","lines":["l1"],"group":"metro","x":1704,"y":2380,"dir":"t","major":true,"shape":"circle","tags":["🐟 札嘎其海鮮市場 · BIFF廣場"]},{"id":"L1_111","codes":["111"],"zh":"南浦","en":"Nampo","lines":["l1"],"group":"metro","x":1827,"y":2380,"dir":"b","major":true,"shape":"circle","tags":["🛍️ 光復路商圈 · 龍頭山公園 · 影島大橋"]},{"id":"L1_112","codes":["112"],"zh":"中央","en":"Jungang","lines":["l1"],"group":"metro","x":1950,"y":2380,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L1_113","codes":["113"],"zh":"釜山站","en":"Busan Station","lines":["l1"],"group":"metro","x":2080,"y":2310,"dir":"r","major":true,"shape":"circle","tags":["🚆 KTX 高鐵總站 · 釜山港國際客運站"]},{"id":"L1_114","codes":["114"],"zh":"草梁","en":"Choryang","lines":["l1"],"group":"metro","x":2103,"y":2202,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L1_115","codes":["115"],"zh":"釜山鎮","en":"Busanjin","lines":["l1"],"group":"metro","x":2127,"y":2093,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L1_116","codes":["116"],"zh":"佐川","en":"Jwacheon","lines":["l1"],"group":"metro","x":2150,"y":1985,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L1_117","codes":["117"],"zh":"凡一","en":"Beomil","lines":["l1"],"group":"metro","x":2173,"y":1877,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L1_118","codes":["118"],"zh":"凡內谷","en":"Beomnaegol","lines":["l1"],"group":"metro","x":2197,"y":1768,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"SEOMYEON","codes":["119","219"],"zh":"西面","en":"Seomyeon","lines":["l1","l2"],"group":"metro","x":2220,"y":1660,"dir":"tl","major":true,"shape":"circle","tags":["🛍️ 釜山最大商圈 · 地下街轉乘核心"]},{"id":"L1_120","codes":["120"],"zh":"釜田","en":"Bujeon","lines":["l1"],"group":"metro","x":2220,"y":1525,"dir":"r","major":true,"shape":"circle","tags":["🥬 釜田市場 · 步行約 5 分鐘至東海線釜田站"]},{"id":"L1_121","codes":["121"],"zh":"楊亭","en":"Yangjeong","lines":["l1"],"group":"metro","x":2220,"y":1415,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L1_122","codes":["122"],"zh":"市廳","en":"City Hall","lines":["l1"],"group":"metro","x":2220,"y":1310,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"YEONSAN","codes":["123","305"],"zh":"蓮山","en":"Yeonsan","lines":["l1","l3"],"group":"metro","x":2220,"y":1200,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"GYODAE","codes":["124","K113"],"zh":"教大","en":"Busan Nat'l Univ. of Education","lines":["l1","dhl"],"group":"metro","x":2220,"y":1075,"dir":"tl","major":true,"shape":"circle","tags":[]},{"id":"DONGNAE","codes":["125","402"],"zh":"東萊","en":"Dongnae","lines":["l1","l4"],"group":"metro","x":2220,"y":935,"dir":"tl","major":true,"shape":"circle","tags":[]},{"id":"L1_126","codes":["126"],"zh":"明倫","en":"Myeongnyun","lines":["l1"],"group":"metro","x":2220,"y":825,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L1_127","codes":["127"],"zh":"溫泉場","en":"Oncheonjang","lines":["l1"],"group":"metro","x":2220,"y":737,"dir":"r","major":false,"shape":"circle","tags":["♨️ 東萊溫泉 · 虛心廳"]},{"id":"L1_128","codes":["128"],"zh":"釜山大","en":"Pusan Nat'l Univ.","lines":["l1"],"group":"metro","x":2220,"y":649,"dir":"l","major":true,"shape":"circle","tags":["🎓 釜山大學年輕商圈"]},{"id":"L1_129","codes":["129"],"zh":"長箭","en":"Jangjeon","lines":["l1"],"group":"metro","x":2220,"y":561,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L1_130","codes":["130"],"zh":"久瑞","en":"Guseo","lines":["l1"],"group":"metro","x":2220,"y":472,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L1_131","codes":["131"],"zh":"斗實","en":"Dusil","lines":["l1"],"group":"metro","x":2220,"y":384,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L1_132","codes":["132"],"zh":"南山","en":"Namsan","lines":["l1"],"group":"metro","x":2220,"y":296,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L1_133","codes":["133"],"zh":"梵魚寺","en":"Beomeosa","lines":["l1"],"group":"metro","x":2220,"y":208,"dir":"r","major":false,"shape":"circle","tags":["🏯 千年古剎梵魚寺"]},{"id":"L1_134","codes":["134"],"zh":"老圃","en":"Nopo","lines":["l1"],"group":"metro","x":2220,"y":120,"dir":"r","major":true,"shape":"circle","tags":["🚌 釜山綜合巴士客運站"]},{"id":"L2_201","codes":["201"],"zh":"萇山","en":"Jangsan","lines":["l2"],"group":"metro","x":3850,"y":1600,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"L2_202","codes":["202"],"zh":"中洞","en":"Jung-dong","lines":["l2"],"group":"metro","x":3710,"y":1660,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L2_203","codes":["203"],"zh":"海雲台","en":"Haeundae","lines":["l2"],"group":"metro","x":3560,"y":1710,"dir":"b","major":true,"shape":"circle","tags":["🏖️ 海雲台海水浴場 · 藍線公園尾浦站"]},{"id":"L2_204","codes":["204"],"zh":"冬柏","en":"Dongbaek","lines":["l2"],"group":"metro","x":3410,"y":1665,"dir":"b","major":false,"shape":"circle","tags":["🌃 The Bay 101 · 冬柏島"]},{"id":"BEXCO","codes":["205","K119"],"zh":"BEXCO","en":"BEXCO","lines":["l2","dhl"],"group":"metro","x":3260,"y":1595,"dir":"b","major":true,"shape":"circle","tags":["🏛️ 釜山會展中心 · 市立美術館"]},{"id":"L2_206","codes":["206"],"zh":"Centum City","en":"Centum City","lines":["l2"],"group":"metro","x":3115,"y":1595,"dir":"t","major":true,"shape":"circle","tags":["🛍️ 新世界百貨 · Spa Land 汗蒸幕"]},{"id":"L2_207","codes":["207"],"zh":"民樂","en":"Millak","lines":["l2"],"group":"metro","x":2985,"y":1595,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"SUYEONG","codes":["208","301"],"zh":"水營","en":"Suyeong","lines":["l2","l3"],"group":"metro","x":2860,"y":1595,"dir":"tl","major":true,"shape":"circle","tags":[]},{"id":"L2_209","codes":["209"],"zh":"廣安","en":"Gwangan","lines":["l2"],"group":"metro","x":2860,"y":1725,"dir":"r","major":true,"shape":"circle","tags":["🌉 廣安里海水浴場 · 廣安大橋夜景"]},{"id":"L2_210","codes":["210"],"zh":"金蓮山","en":"Geumnyeonsan","lines":["l2"],"group":"metro","x":2860,"y":1845,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_211","codes":["211"],"zh":"南川","en":"Namcheon","lines":["l2"],"group":"metro","x":2840,"y":1965,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_212","codes":["212"],"zh":"慶星大・釜慶大","en":"Kyungsung Univ.·Pukyong Nat'l Univ.","lines":["l2"],"group":"metro","x":2740,"y":2065,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L2_213","codes":["213"],"zh":"大淵","en":"Daeyeon","lines":["l2"],"group":"metro","x":2595,"y":2065,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L2_214","codes":["214"],"zh":"池谷","en":"Motgol","lines":["l2"],"group":"metro","x":2465,"y":2020,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L2_215","codes":["215"],"zh":"支架谷","en":"Jigegol","lines":["l2"],"group":"metro","x":2410,"y":1920,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_216","codes":["216"],"zh":"門峴","en":"Munhyeon","lines":["l2"],"group":"metro","x":2410,"y":1825,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_217","codes":["217"],"zh":"國際金融中心・釜山銀行","en":"BIFC·Busan Bank","lines":["l2"],"group":"metro","x":2410,"y":1735,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_218","codes":["218"],"zh":"田浦","en":"Jeonpo","lines":["l2"],"group":"metro","x":2360,"y":1660,"dir":"t","major":true,"shape":"circle","tags":["☕ 田浦咖啡街 · 選物店聚落"]},{"id":"L2_220","codes":["220"],"zh":"釜岩","en":"Buam","lines":["l2"],"group":"metro","x":2085,"y":1660,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L2_221","codes":["221"],"zh":"伽倻","en":"Gaya","lines":["l2"],"group":"metro","x":1975,"y":1660,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L2_222","codes":["222"],"zh":"東義大","en":"Dongeui Univ.","lines":["l2"],"group":"metro","x":1865,"y":1660,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L2_223","codes":["223"],"zh":"開琴","en":"Gaegeum","lines":["l2"],"group":"metro","x":1755,"y":1660,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L2_224","codes":["224"],"zh":"冷井","en":"Naengjeong","lines":["l2"],"group":"metro","x":1645,"y":1660,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L2_225","codes":["225"],"zh":"周禮","en":"Jurye","lines":["l2"],"group":"metro","x":1535,"y":1660,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L2_226","codes":["226"],"zh":"甘田","en":"Gamjeon","lines":["l2"],"group":"metro","x":1425,"y":1660,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"SASANG","codes":["227","1"],"zh":"沙上","en":"Sasang","lines":["l2","bgl"],"group":"metro","x":1315,"y":1660,"dir":"br","major":true,"shape":"circle","tags":["🚌 釜山西部巴士客運站 · 轉乘往金海機場"]},{"id":"L2_228","codes":["228"],"zh":"德浦","en":"Deokpo","lines":["l2"],"group":"metro","x":1315,"y":1545,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L2_229","codes":["229"],"zh":"毛德","en":"Modeok","lines":["l2"],"group":"metro","x":1315,"y":1445,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L2_230","codes":["230"],"zh":"毛羅","en":"Mora","lines":["l2"],"group":"metro","x":1315,"y":1345,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L2_231","codes":["231"],"zh":"龜南","en":"Gunam","lines":["l2"],"group":"metro","x":1365,"y":1255,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L2_232","codes":["232"],"zh":"龜明","en":"Gumyeong","lines":["l2"],"group":"metro","x":1430,"y":1200,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"DEOKCHEON","codes":["233","313"],"zh":"德川","en":"Deokcheon","lines":["l2","l3"],"group":"metro","x":1500,"y":1140,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"L2_234","codes":["234"],"zh":"水亭","en":"Sujeong","lines":["l2"],"group":"metro","x":1500,"y":1025,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_235","codes":["235"],"zh":"華明","en":"Hwamyeong","lines":["l2"],"group":"metro","x":1500,"y":924,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L2_236","codes":["236"],"zh":"栗里","en":"Yulli","lines":["l2"],"group":"metro","x":1500,"y":824,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_237","codes":["237"],"zh":"東院","en":"Dongwon","lines":["l2"],"group":"metro","x":1500,"y":723,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L2_238","codes":["238"],"zh":"金谷","en":"Geumgok","lines":["l2"],"group":"metro","x":1500,"y":623,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_239","codes":["239"],"zh":"湖浦","en":"Hopo","lines":["l2"],"group":"metro","x":1500,"y":522,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L2_240","codes":["240"],"zh":"甑山","en":"Jeungsan","lines":["l2"],"group":"metro","x":1500,"y":422,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_241","codes":["241"],"zh":"釜山大梁山校區","en":"Pusan Nat'l Univ. Yangsan Campus","lines":["l2"],"group":"metro","x":1500,"y":321,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"L2_242","codes":["242"],"zh":"南梁山","en":"Namyangsan","lines":["l2"],"group":"metro","x":1500,"y":221,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"L2_243","codes":["243"],"zh":"梁山","en":"Yangsan","lines":["l2"],"group":"metro","x":1500,"y":120,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"L3_302","codes":["302"],"zh":"望美","en":"Mangmi","lines":["l3"],"group":"metro","x":2710,"y":1485,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L3_303","codes":["303"],"zh":"盃山","en":"Baesan","lines":["l3"],"group":"metro","x":2560,"y":1390,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L3_304","codes":["304"],"zh":"水滿谷","en":"Mulmangol","lines":["l3"],"group":"metro","x":2405,"y":1300,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"GEOJE","codes":["306","K112"],"zh":"巨堤","en":"Geoje","lines":["l3","dhl"],"group":"metro","x":2060,"y":1200,"dir":"b","major":true,"shape":"circle","tags":[]},{"id":"L3_307","codes":["307"],"zh":"綜合運動場","en":"Sports Complex","lines":["l3"],"group":"metro","x":1945,"y":1200,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L3_308","codes":["308"],"zh":"社稷","en":"Sajik","lines":["l3"],"group":"metro","x":1845,"y":1140,"dir":"b","major":false,"shape":"circle","tags":["⚾ 社稷棒球場"]},{"id":"MINAM","codes":["309","401"],"zh":"美南","en":"Minam","lines":["l3","l4"],"group":"metro","x":1845,"y":1020,"dir":"tl","major":true,"shape":"circle","tags":[]},{"id":"L3_310","codes":["310"],"zh":"萬德","en":"Mandeok","lines":["l3"],"group":"metro","x":1745,"y":1085,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L3_311","codes":["311"],"zh":"南山亭","en":"Namsanjeong","lines":["l3"],"group":"metro","x":1650,"y":1115,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L3_312","codes":["312"],"zh":"淑嶝","en":"Sukdeung","lines":["l3"],"group":"metro","x":1575,"y":1140,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"L3_314","codes":["314"],"zh":"龜浦","en":"Gupo","lines":["l3"],"group":"metro","x":1340,"y":1140,"dir":"t","major":false,"shape":"circle","tags":["🚆 KTX 龜浦站"]},{"id":"L3_315","codes":["315"],"zh":"江西區廳","en":"Gangseo-gu Office","lines":["l3"],"group":"metro","x":1185,"y":1140,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"L3_316","codes":["316"],"zh":"體育公園","en":"Sports Park","lines":["l3"],"group":"metro","x":1055,"y":1140,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"DAEJEO","codes":["317","7"],"zh":"大渚","en":"Daejeo","lines":["l3","bgl"],"group":"metro","x":920,"y":1140,"dir":"tl","major":true,"shape":"circle","tags":[]},{"id":"L4_403","codes":["403"],"zh":"壽安","en":"Suan","lines":["l4"],"group":"lrt","x":2380,"y":920,"dir":"t","major":false,"shape":"square","tags":[]},{"id":"L4_404","codes":["404"],"zh":"樂民","en":"Nakmin","lines":["l4"],"group":"lrt","x":2475,"y":855,"dir":"b","major":false,"shape":"square","tags":[]},{"id":"L4_405","codes":["405"],"zh":"忠烈祠","en":"Chungnyeolsa","lines":["l4"],"group":"lrt","x":2569,"y":791,"dir":"t","major":false,"shape":"square","tags":[]},{"id":"L4_406","codes":["406"],"zh":"鳴藏","en":"Myeongjang","lines":["l4"],"group":"lrt","x":2664,"y":726,"dir":"r","major":false,"shape":"square","tags":[]},{"id":"L4_407","codes":["407"],"zh":"書洞","en":"Seo-dong","lines":["l4"],"group":"lrt","x":2758,"y":662,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"L4_408","codes":["408"],"zh":"錦絲","en":"Geumsa","lines":["l4"],"group":"lrt","x":2853,"y":597,"dir":"r","major":false,"shape":"square","tags":[]},{"id":"L4_409","codes":["409"],"zh":"盤如農產品市場","en":"Banyeo Agricultural Market","lines":["l4"],"group":"lrt","x":2947,"y":533,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"L4_410","codes":["410"],"zh":"石坮","en":"Seokdae","lines":["l4"],"group":"lrt","x":3042,"y":468,"dir":"r","major":false,"shape":"square","tags":[]},{"id":"L4_411","codes":["411"],"zh":"靈山大","en":"Youngsan Univ.","lines":["l4"],"group":"lrt","x":3136,"y":404,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"L4_412","codes":["412"],"zh":"上盤松","en":"Witbansong","lines":["l4"],"group":"lrt","x":3231,"y":339,"dir":"r","major":false,"shape":"square","tags":[]},{"id":"L4_413","codes":["413"],"zh":"古村","en":"Gochon","lines":["l4"],"group":"lrt","x":3325,"y":275,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"L4_414","codes":["414"],"zh":"安平","en":"Anpyeong","lines":["l4"],"group":"lrt","x":3420,"y":210,"dir":"r","major":true,"shape":"square","tags":[]},{"id":"BGL_02","codes":["2"],"zh":"掛法Renecite","en":"Gwaebeop Renecite","lines":["bgl"],"group":"lrt","x":1190,"y":1660,"dir":"t","major":false,"shape":"square","tags":[]},{"id":"BGL_03","codes":["3"],"zh":"西釜山流通地區","en":"Seobusan Yutongjigu","lines":["bgl"],"group":"lrt","x":1055,"y":1660,"dir":"b","major":false,"shape":"square","tags":[]},{"id":"BGL_04","codes":["4"],"zh":"機場","en":"Gimhae Int'l Airport","lines":["bgl"],"group":"lrt","x":920,"y":1660,"dir":"l","major":true,"shape":"diamond","tags":["✈️ 金海國際機場 (PUS)"]},{"id":"BGL_05","codes":["5"],"zh":"德斗","en":"Deokdu","lines":["bgl"],"group":"lrt","x":920,"y":1485,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"BGL_06","codes":["6"],"zh":"登龜","en":"Deunggu","lines":["bgl"],"group":"lrt","x":920,"y":1315,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"BGL_08","codes":["8"],"zh":"平江","en":"Pyeonggang","lines":["bgl"],"group":"lrt","x":860,"y":1020,"dir":"r","major":false,"shape":"square","tags":[]},{"id":"BGL_09","codes":["9"],"zh":"大沙","en":"Daesa","lines":["bgl"],"group":"lrt","x":782,"y":950,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"BGL_10","codes":["10"],"zh":"佛岩","en":"Buram","lines":["bgl"],"group":"lrt","x":705,"y":880,"dir":"r","major":false,"shape":"square","tags":[]},{"id":"BGL_11","codes":["11"],"zh":"池內","en":"Jinae","lines":["bgl"],"group":"lrt","x":628,"y":810,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"BGL_12","codes":["12"],"zh":"金海大學","en":"Gimhae College","lines":["bgl"],"group":"lrt","x":550,"y":740,"dir":"r","major":false,"shape":"square","tags":[]},{"id":"BGL_13","codes":["13"],"zh":"仁濟大","en":"Inje Univ.","lines":["bgl"],"group":"lrt","x":472,"y":670,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"BGL_14","codes":["14"],"zh":"金海市廳","en":"Gimhae City Hall","lines":["bgl"],"group":"lrt","x":395,"y":600,"dir":"r","major":false,"shape":"square","tags":[]},{"id":"BGL_15","codes":["15"],"zh":"府院","en":"Buwon","lines":["bgl"],"group":"lrt","x":318,"y":530,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"BGL_16","codes":["16"],"zh":"鳳凰","en":"Bonghwang","lines":["bgl"],"group":"lrt","x":240,"y":460,"dir":"l","major":false,"shape":"square","tags":["🚌 金海旅客客運站"]},{"id":"BGL_17","codes":["17"],"zh":"首露王陵","en":"Royal Tomb of King Suro","lines":["bgl"],"group":"lrt","x":240,"y":355,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"BGL_18","codes":["18"],"zh":"博物館","en":"Gimhae Nat'l Museum","lines":["bgl"],"group":"lrt","x":240,"y":250,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"BGL_19","codes":["19"],"zh":"蓮池公園","en":"Yeonji Park","lines":["bgl"],"group":"lrt","x":350,"y":160,"dir":"t","major":false,"shape":"square","tags":[]},{"id":"BGL_20","codes":["20"],"zh":"長神大","en":"Presbyterian Univ.","lines":["bgl"],"group":"lrt","x":490,"y":130,"dir":"t","major":false,"shape":"square","tags":[]},{"id":"BGL_21","codes":["21"],"zh":"加耶大","en":"Kaya Univ.","lines":["bgl"],"group":"lrt","x":630,"y":130,"dir":"r","major":true,"shape":"square","tags":[]},{"id":"DHL_110","codes":["K110"],"zh":"釜田(東海線)","en":"Bujeon (Donghae)","lines":["dhl"],"group":"rail","x":2060,"y":1525,"dir":"l","major":true,"shape":"diamond","tags":["🚶 步行約 5 分鐘轉乘 1 號線釜田站"]},{"id":"DHL_111","codes":["K111"],"zh":"巨堤迎日","en":"Geoje Haemaji","lines":["dhl"],"group":"rail","x":2060,"y":1370,"dir":"l","major":false,"shape":"diamond","tags":[]},{"id":"DHL_114","codes":["K114"],"zh":"東萊(東海線)","en":"Dongnae (Donghae)","lines":["dhl"],"group":"rail","x":2420,"y":1075,"dir":"b","major":false,"shape":"diamond","tags":[]},{"id":"DHL_115","codes":["K115"],"zh":"安樂","en":"Allak","lines":["dhl"],"group":"rail","x":2595,"y":1075,"dir":"b","major":false,"shape":"diamond","tags":[]},{"id":"DHL_116","codes":["K116"],"zh":"釜山院洞","en":"Busan Wondong","lines":["dhl"],"group":"rail","x":2770,"y":1140,"dir":"t","major":false,"shape":"diamond","tags":[]},{"id":"DHL_117","codes":["K117"],"zh":"栽松","en":"Jaesong","lines":["dhl"],"group":"rail","x":2935,"y":1255,"dir":"t","major":false,"shape":"diamond","tags":[]},{"id":"DHL_118","codes":["K118"],"zh":"Centum","en":"Centum","lines":["dhl"],"group":"rail","x":3100,"y":1410,"dir":"t","major":false,"shape":"diamond","tags":[]},{"id":"DHL_120","codes":["K120"],"zh":"新海雲台","en":"Sinhaeundae","lines":["dhl"],"group":"rail","x":3465,"y":1445,"dir":"t","major":false,"shape":"diamond","tags":[]},{"id":"DHL_121","codes":["K121"],"zh":"松亭","en":"Songjeong","lines":["dhl"],"group":"rail","x":3670,"y":1330,"dir":"r","major":false,"shape":"diamond","tags":["🏄 松亭海水浴場 · 藍線公園終點"]},{"id":"DHL_122","codes":["K122"],"zh":"奧西利亞","en":"OSIRIA","lines":["dhl"],"group":"rail","x":3825,"y":1215,"dir":"r","major":true,"shape":"diamond","tags":["🎢 釜山樂天世界 · Skyline Luge · 海東龍宮寺"]},{"id":"DHL_123","codes":["K123"],"zh":"機張","en":"Gijang","lines":["dhl"],"group":"rail","x":3920,"y":1080,"dir":"r","major":true,"shape":"diamond","tags":["🦀 機張市場長腳蟹"]},{"id":"DHL_124","codes":["K124"],"zh":"日光","en":"Ilgwang","lines":["dhl"],"group":"rail","x":3920,"y":976,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"DHL_125","codes":["K125"],"zh":"佐川(東海線)","en":"Jwacheon (Donghae)","lines":["dhl"],"group":"rail","x":3920,"y":871,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"DHL_126","codes":["K126"],"zh":"月內","en":"Wolnae","lines":["dhl"],"group":"rail","x":3920,"y":767,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"DHL_127","codes":["K127"],"zh":"西生","en":"Seosaeng","lines":["dhl"],"group":"rail","x":3920,"y":662,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"DHL_128","codes":["K128"],"zh":"南倉","en":"Namchang","lines":["dhl"],"group":"rail","x":3920,"y":558,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"DHL_129","codes":["K129"],"zh":"望陽","en":"Mangyang","lines":["dhl"],"group":"rail","x":3920,"y":453,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"DHL_130","codes":["K130"],"zh":"德下","en":"Deokha","lines":["dhl"],"group":"rail","x":3920,"y":349,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"DHL_131","codes":["K131"],"zh":"開雲浦","en":"Gaeunpo","lines":["dhl"],"group":"rail","x":3920,"y":244,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"DHL_132","codes":["K132"],"zh":"太和江","en":"Taehwagang","lines":["dhl"],"group":"rail","x":3920,"y":140,"dir":"r","major":true,"shape":"diamond","tags":["🚆 蔚山廣域市核心轉乘站"]}];
+  const LINE_SEQUENCES  = {"l1":[["L1_095","L1_096","L1_097","L1_098","L1_099","L1_100","L1_101","L1_102","L1_103","L1_104","L1_105","L1_106","L1_107","L1_108","L1_109","L1_110","L1_111","L1_112","L1_113","L1_114","L1_115","L1_116","L1_117","L1_118","SEOMYEON","L1_120","L1_121","L1_122","YEONSAN","GYODAE","DONGNAE","L1_126","L1_127","L1_128","L1_129","L1_130","L1_131","L1_132","L1_133","L1_134"]],"l2":[["L2_201","L2_202","L2_203","L2_204","BEXCO","L2_206","L2_207","SUYEONG","L2_209","L2_210","L2_211","L2_212","L2_213","L2_214","L2_215","L2_216","L2_217","L2_218","SEOMYEON","L2_220","L2_221","L2_222","L2_223","L2_224","L2_225","L2_226","SASANG","L2_228","L2_229","L2_230","L2_231","L2_232","DEOKCHEON","L2_234","L2_235","L2_236","L2_237","L2_238","L2_239","L2_240","L2_241","L2_242","L2_243"]],"l3":[["SUYEONG","L3_302","L3_303","L3_304","YEONSAN","GEOJE","L3_307","L3_308","MINAM","L3_310","L3_311","L3_312","DEOKCHEON","L3_314","L3_315","L3_316","DAEJEO"]],"l4":[["MINAM","DONGNAE","L4_403","L4_404","L4_405","L4_406","L4_407","L4_408","L4_409","L4_410","L4_411","L4_412","L4_413","L4_414"]],"bgl":[["SASANG","BGL_02","BGL_03","BGL_04","BGL_05","BGL_06","DAEJEO","BGL_08","BGL_09","BGL_10","BGL_11","BGL_12","BGL_13","BGL_14","BGL_15","BGL_16","BGL_17","BGL_18","BGL_19","BGL_20","BGL_21"]],"dhl":[["DHL_110","DHL_111","GEOJE","GYODAE","DHL_114","DHL_115","DHL_116","DHL_117","DHL_118","BEXCO","DHL_120","DHL_121","DHL_122","DHL_123","DHL_124","DHL_125","DHL_126","DHL_127","DHL_128","DHL_129","DHL_130","DHL_131","DHL_132"]]};
+  const CROSS_TRANSFERS = [["L1_120","DHL_110","步行約 5 分鐘轉乘（1號線釜田站 ⇄ 東海線釜田火車站，出站獨立計費）"]];
+
+  const nodesMap = new Map();
+  RAW_STATIONS.forEach(raw => {
+    nodesMap.set(raw.id, {
+      ...raw,
+      x: Math.round(raw.x * SCALE_LAYOUT + OFFSET_X),
+      y: Math.round(raw.y * SCALE_LAYOUT + OFFSET_Y),
+      transfers: []
+    });
+  });
+
+  CROSS_TRANSFERS.forEach(([a, b, note]) => {
+    const nA = nodesMap.get(a);
+    const nB = nodesMap.get(b);
+    if (!nA || !nB) return;
+    nA.transfers.push({ target: b, note });
+    nB.transfers.push({ target: a, note });
+  });
+
+  /* =========================================================
+     2. SVG 繪圖引擎 + 自動防碰撞排字引擎
+     ========================================================= */
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs = {}, parent = null) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function buildRoundedPath(pts, radius = 38) {
+    if (pts.length < 2) return '';
+    let d = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+      const v1x = p0[0] - p1[0], v1y = p0[1] - p1[1];
+      const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+      const len1 = Math.hypot(v1x, v1y);
+      const len2 = Math.hypot(v2x, v2y);
+      if (len1 < 1 || len2 < 1) { d += ` L ${p1[0]} ${p1[1]}`; continue; }
+      const r = Math.min(radius, len1 / 2.2, len2 / 2.2);
+      const sx = p1[0] + (v1x / len1) * r;
+      const sy = p1[1] + (v1y / len1) * r;
+      const ex = p1[0] + (v2x / len2) * r;
+      const ey = p1[1] + (v2y / len2) * r;
+      d += ` L ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${p1[0]} ${p1[1]} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    }
+    const last = pts[pts.length - 1];
+    d += ` L ${last[0]} ${last[1]}`;
+    return d;
+  }
+
+  function splitZhName(zh) {
+    if (!zh || zh.length <= 7) return [zh];
+    for (const ch of ['(', '（', '／', '-', '・']) {
+      const idx = zh.indexOf(ch);
+      if (idx >= 2) {
+        if (ch === '(' || ch === '（') return [zh.slice(0, idx), zh.slice(idx)];
+        return [zh.slice(0, idx + 1), zh.slice(idx + 1)];
+      }
+    }
+    const mid = Math.ceil(zh.length / 2);
+    return [zh.slice(0, mid), zh.slice(mid)];
+  }
+
+  function splitEnName(en) {
+    if (!en || en.length <= 18) return [en];
+    const mid = Math.floor(en.length / 2);
+    let bestIdx = -1, bestDist = 999;
+    for (let i = 4; i < en.length - 4; i++) {
+      if (en[i] === ' ' || en[i] === '-' || en[i] === '/' || en[i] === '·') {
+        const d = Math.abs(i - mid);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+    }
+    if (bestIdx === -1) return [en];
+    if (en[bestIdx] === ' ') return [en.slice(0, bestIdx), en.slice(bestIdx + 1)];
+    return [en.slice(0, bestIdx + 1).trim(), en.slice(bestIdx + 1).trim()];
+  }
+
+  const labelRecords = [];
+
+  function scalePath(raw) {
+    return raw.replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, (_, x, y) =>
+      `${Math.round(parseFloat(x) * SCALE_LAYOUT + OFFSET_X)} ${Math.round(parseFloat(y) * SCALE_LAYOUT + OFFSET_Y)}`
+    );
+  }
+
+  function renderMap() {
+    const layerWater     = document.getElementById('layer-water');
+    const layerLrtLines  = document.getElementById('layer-lrt-lines');
+    const layerLines     = document.getElementById('layer-lines');
+    const layerTransfers = document.getElementById('layer-transfers');
+    const layerLrtStops  = document.getElementById('layer-lrt-stops');
+    const layerStations  = document.getElementById('layer-stations');
+    const layerExtra     = document.getElementById('layer-labels-extra');
+
+    // A. 釜山南海岸・廣安里・海雲台海域（柔和海灣色塊，裁切於海報圓角內）
+    const rawCoast = 'M 1020 3500 L 1460 2780 C 1760 2700, 2120 2640, 2400 2450 C 2680 2270, 2940 2180, 3190 2020 C 3440 1870, 3760 1820, 4120 1580 L 4580 1280 L 4580 3500 Z';
+    el('path', { d: scalePath(rawCoast), class: 'coast-fill' }, layerWater);
+
+    // 洛東江（縱貫釜山西側，流經龜浦・沙上・下端入海）
+    const rawNakdong = 'M 1310 -180 C 1300 280, 1280 760, 1255 1140 C 1225 1420, 1145 1620, 1020 1880 C 860 2180, 560 2320, 250 2560 C 110 2680, 40 2840, -60 3260';
+    const nakdongD = scalePath(rawNakdong);
+    el('path', { d: nakdongD, class: 'river-bank-path' }, layerWater);
+    el('path', { d: nakdongD, class: 'river-water-path' }, layerWater);
+
+    const nkx = Math.round(1225 * SCALE_LAYOUT + OFFSET_X);
+    const nky = Math.round(690 * SCALE_LAYOUT + OFFSET_Y);
+    const nkTxt = el('text', {
+      x: nkx, y: nky, 'text-anchor': 'middle', class: 'river-label',
+      transform: `rotate(-88 ${nkx} ${nky})`
+    }, layerWater);
+    nkTxt.textContent = '洛東江 NAKDONG RIVER';
+
+    // 水營江（自東北流入廣安里／Centum 海域）
+    const rawSuyeong = 'M 3260 680 C 3140 940, 3080 1240, 3050 1595 C 3040 1820, 3070 1980, 3140 2180';
+    const suyeongD = scalePath(rawSuyeong);
+    el('path', { d: suyeongD, class: 'suyeong-bank-path' }, layerWater);
+    el('path', { d: suyeongD, class: 'suyeong-water-path' }, layerWater);
+
+    const sx = Math.round(3240 * SCALE_LAYOUT + OFFSET_X);
+    const sy = Math.round(2560 * SCALE_LAYOUT + OFFSET_Y);
+    const seaTxt = el('text', { x: sx, y: sy, 'text-anchor': 'middle', class: 'sea-label' }, layerWater);
+    seaTxt.textContent = '釜山南海岸 BUSAN BAY · HAEUNDAE SEA';
+
+    // B. 繪製 2 條輕電鐵（4號線・釜山金海輕電鐵，次粗雙軌）
+    ['l4', 'bgl'].forEach(lid => {
+      const cfg = LINES[lid];
+      (LINE_SEQUENCES[lid] || []).forEach(seq => {
+        const pts = seq.map(id => { const n = nodesMap.get(id); return [n.x, n.y]; });
+        const d = buildRoundedPath(pts, 30);
+        el('path', {
+          d, class: 'route-line', 'data-line': lid, 'data-group': cfg.group,
+          stroke: cfg.color, 'stroke-width': cfg.width
+        }, layerLrtLines);
+        el('path', {
+          d, class: 'lrt-ties', 'data-line': lid, 'data-group': cfg.group
+        }, layerLrtLines);
+      });
+    });
+
+    // C. 繪製 4 條主重鐵與廣域鐵路（1號線・2號線・3號線・東海線）
+    ['dhl', 'l3', 'l2', 'l1'].forEach(lid => {
+      const cfg = LINES[lid];
+      (LINE_SEQUENCES[lid] || []).forEach(seq => {
+        const pts = seq.map(id => { const n = nodesMap.get(id); return [n.x, n.y]; });
+        el('path', {
+          d: buildRoundedPath(pts, 40),
+          class: 'route-line',
+          'data-line': lid,
+          'data-group': cfg.group,
+          stroke: cfg.color,
+          'stroke-width': cfg.width
+        }, layerLines);
+      });
+    });
+
+    // D. 步行轉乘虛線（1號線釜田站 ⇄ 東海線釜田站）
+    CROSS_TRANSFERS.forEach(([a, b]) => {
+      const nA = nodesMap.get(a);
+      const nB = nodesMap.get(b);
+      if (!nA || !nB) return;
+      el('line', {
+        x1: nA.x, y1: nA.y, x2: nB.x, y2: nB.y,
+        class: 'transfer-walk',
+        'data-lines': [...new Set([...nA.lines, ...nB.lines])].join(','),
+        'data-groups': [...new Set([nA.group, nB.group])].join(',')
+      }, layerTransfers);
+    });
+
+    // E. 繪製全部 147 座車站節點與雙語常駐標籤
+    nodesMap.forEach(st => {
+      const isLrt = st.group === 'lrt';
+      const isShared = st.lines.length > 1 || st.transfers.length > 0;
+      const primaryColor = LINES[st.lines[0]].color;
+      const parentLayer = isLrt ? layerLrtStops : layerStations;
+
+      const g = el('g', {
+        class: `station-group${st.major || isShared ? ' is-major' : ''}${isLrt ? ' is-lrt' : ''}`,
+        'data-id': st.id,
+        'data-lines': st.lines.join(','),
+        'data-group': st.group
+      }, parentLayer);
+
+      // 觸控感應區
+      el('circle', { cx: st.x, cy: st.y, r: 30, fill: 'transparent' }, g);
+
+      if (st.shape === 'diamond') {
+        const s = st.major ? 18.0 : 14.8;
+        el('polygon', {
+          points: `${st.x},${st.y - s} ${st.x + s},${st.y} ${st.x},${st.y + s} ${st.x - s},${st.y}`,
+          fill: '#FFFFFF',
+          stroke: primaryColor,
+          'stroke-width': 5.2
+        }, g);
+        el('circle', { cx: st.x, cy: st.y, r: 5.0, fill: primaryColor }, g);
+      } else if (st.shape === 'square') {
+        const sz = st.major ? 22.0 : 18.0;
+        el('rect', {
+          x: st.x - sz / 2, y: st.y - sz / 2, width: sz, height: sz, rx: 4.5,
+          fill: '#FFFFFF',
+          stroke: primaryColor,
+          'stroke-width': 4.6
+        }, g);
+      } else {
+        el('circle', {
+          cx: st.x, cy: st.y,
+          r: isShared ? 16.0 : 12.6,
+          fill: '#FFFFFF',
+          stroke: isShared ? '#162B3D' : primaryColor,
+          'stroke-width': isShared ? 6.0 : 5.2
+        }, g);
+        if (st.lines.length > 1) {
+          el('circle', { cx: st.x, cy: st.y, r: 6.0, fill: primaryColor }, g);
+        }
+      }
+
+      const labelG = el('g', { class: 'label-wrap' }, g);
+      const txt = el('text', { x: 0, y: 0, 'text-anchor': 'start', class: 'station-label' }, labelG);
+
+      const codeStr = st.codes && st.codes.length ? `${st.codes[0]} ` : '';
+      const zhLines = splitZhName(st.zh);
+      const zhDyNext = isLrt ? 36.0 : ((st.major || isShared) ? 45.0 : 40.5);
+      zhLines.forEach((zhPart, idx) => {
+        const zhLine = el('tspan', { x: 0, dy: idx === 0 ? 0 : zhDyNext }, txt);
+        if (idx === 0 && codeStr) {
+          const cs = el('tspan', { class: 'station-code-mini' }, zhLine);
+          cs.textContent = codeStr;
+        }
+        const ns = el('tspan', {}, zhLine);
+        ns.textContent = zhPart;
+      });
+
+      const enLines = splitEnName(st.en);
+      const enDyFirst = isLrt ? 34.0 : ((st.major || isShared) ? 43.0 : 39.5);
+      const enDyNext  = isLrt ? 29.5 : ((st.major || isShared) ? 37.5 : 34.5);
+      enLines.forEach((enPart, idx) => {
+        const enSpan = el('tspan', {
+          x: 0,
+          dy: idx === 0 ? enDyFirst : enDyNext,
+          class: 'station-en-label'
+        }, txt);
+        enSpan.textContent = enPart;
+      });
+
+      let priority = 3;
+      if (!isLrt && (st.major || isShared)) priority = 1;
+      else if (!isLrt) priority = 2;
+      else if (st.major) priority = 2.5;
+
+      labelRecords.push({ st, labelG, txt, priority });
+
+      g.addEventListener('click', (e) => {
+        if (hasMoved) return;
+        e.stopPropagation();
+        selectNode(st.id, false);
+      });
+    });
+
+    // F. 路線圖底部內嵌免責聲明（排版完成後由 updatePosterFrame 自動精準置中）
+    const discG = el('g', { id: 'map-disclaimer-group', class: 'map-disclaimer-group' }, layerExtra);
+    el('rect', {
+      id: 'map-disclaimer-rect',
+      x: 0, y: 0, width: 3160, height: 152, rx: 44, ry: 44,
+      class: 'map-disclaimer-box'
+    }, discG);
+    const discTxt = el('text', {
+      id: 'map-disclaimer-txt',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-disclaimer-text'
+    }, discG);
+    discTxt.textContent = '本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。';
+    const creditTxt = el('text', {
+      id: 'map-credit-txt',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-credit-text'
+    }, discG);
+    creditTxt.textContent = 'Illustrated by Lynn Tu, 2027';
+  }
+
+  /* =========================================================
+     3. 16 方向 × 11 距離階梯＋24 角度螺旋防碰撞排字 ＋ 圓角海報框
+     ========================================================= */
+  let posterBounds = { x: 0, y: 0, w: MAP_W, h: MAP_H };
+
+  function resolveLabelCollisions() {
+    const layerLeaders = document.getElementById('layer-leaders');
+    layerLeaders.innerHTML = '';
+
+    const placedRects = [];
+    nodesMap.forEach(st => {
+      const r = st.major ? 25 : 20;
+      placedRects.push({ x1: st.x - r, y1: st.y - r, x2: st.x + r, y2: st.y + r, owner: st.id });
+    });
+
+    function overlaps(rect, ownerId) {
+      for (let i = 0; i < placedRects.length; i++) {
+        const b = placedRects[i];
+        if (b.owner === ownerId) continue;
+        if (rect.x1 < b.x2 && rect.x2 > b.x1 && rect.y1 < b.y2 && rect.y2 > b.y1) return true;
+      }
+      return false;
+    }
+
+    const DIR_VECS = [
+      { id: 'r',   vx:  1.00, vy:  0.00, anchor: 'start'  },
+      { id: 'l',   vx: -1.00, vy:  0.00, anchor: 'end'    },
+      { id: 't',   vx:  0.00, vy: -1.00, anchor: 'middle' },
+      { id: 'b',   vx:  0.00, vy:  1.00, anchor: 'middle' },
+      { id: 'tr',  vx:  0.78, vy: -0.78, anchor: 'start'  },
+      { id: 'tl',  vx: -0.78, vy: -0.78, anchor: 'end'    },
+      { id: 'br',  vx:  0.78, vy:  0.78, anchor: 'start'  },
+      { id: 'bl',  vx: -0.78, vy:  0.78, anchor: 'end'    },
+      { id: 'r_u', vx:  1.00, vy: -0.46, anchor: 'start'  },
+      { id: 'r_d', vx:  1.00, vy:  0.46, anchor: 'start'  },
+      { id: 'l_u', vx: -1.00, vy: -0.46, anchor: 'end'    },
+      { id: 'l_d', vx: -1.00, vy:  0.46, anchor: 'end'    },
+      { id: 't_r', vx:  0.48, vy: -1.00, anchor: 'middle' },
+      { id: 't_l', vx: -0.48, vy: -1.00, anchor: 'middle' },
+      { id: 'b_r', vx:  0.48, vy:  1.00, anchor: 'middle' },
+      { id: 'b_l', vx: -0.48, vy:  1.00, anchor: 'middle' }
+    ];
+    const DIR_MAP = Object.fromEntries(DIR_VECS.map(v => [v.id, v]));
+    const OPPOSITE = { r: 'l', l: 'r', t: 'b', b: 't', tr: 'bl', bl: 'tr', tl: 'br', br: 'tl' };
+
+    function dirOrder(pref) {
+      const arr = [];
+      if (DIR_MAP[pref]) arr.push(pref);
+      if (OPPOSITE[pref] && DIR_MAP[OPPOSITE[pref]]) arr.push(OPPOSITE[pref]);
+      DIR_VECS.forEach(v => { if (!arr.includes(v.id)) arr.push(v.id); });
+      return arr;
+    }
+
+    function computeBoxVec(st, vx, vy, anchor, dist, w, h, topOffset, pad) {
+      const lx = st.x + vx * dist;
+      let y1;
+      if (vy === 0) y1 = st.y - h / 2;
+      else if (vy < 0) y1 = st.y + vy * dist - h;
+      else y1 = st.y + vy * dist;
+      const ly = y1 - topOffset;
+
+      let x1;
+      if (anchor === 'start') x1 = lx;
+      else if (anchor === 'end') x1 = lx - w;
+      else x1 = lx - w / 2;
+
+      return {
+        lx, ly, anchor,
+        rect: { x1: x1 - pad, y1: y1 - pad, x2: x1 + w + pad, y2: y1 + h + pad }
+      };
+    }
+
+    labelRecords.sort((a, b) => a.priority - b.priority);
+    const DIST_TIERS = [34, 52, 76, 106, 142, 184, 232, 286, 348, 418, 496];
+    let maxContentY = Math.round(2950 * SCALE_LAYOUT + OFFSET_Y);
+
+    labelRecords.forEach(rec => {
+      const { st, labelG, txt } = rec;
+      txt.setAttribute('text-anchor', 'start');
+      const bb = txt.getBBox();
+      const w = bb.width || 96;
+      const h = bb.height || 40;
+      const topOffset = bb.y;
+      const pad = 8.0;
+
+      const dirs = dirOrder(st.dir);
+      let chosen = null;
+
+      outer:
+      for (let ti = 0; ti < DIST_TIERS.length; ti++) {
+        const dist = DIST_TIERS[ti];
+        for (let di = 0; di < dirs.length; di++) {
+          const v = DIR_MAP[dirs[di]];
+          const cand = computeBoxVec(st, v.vx, v.vy, v.anchor, dist, w, h, topOffset, pad);
+          if (!overlaps(cand.rect, st.id)) {
+            chosen = { ...cand, dist };
+            break outer;
+          }
+        }
+      }
+
+      if (!chosen) {
+        spiral:
+        for (let dist = 560; dist <= 920; dist += 70) {
+          for (let k = 0; k < 24; k++) {
+            const ang = (k / 24) * Math.PI * 2;
+            const vx = Math.cos(ang), vy = Math.sin(ang);
+            const anchor = vx > 0.25 ? 'start' : (vx < -0.25 ? 'end' : 'middle');
+            const cand = computeBoxVec(st, vx, vy, anchor, dist, w, h, topOffset, pad);
+            if (!overlaps(cand.rect, st.id)) {
+              chosen = { ...cand, dist };
+              break spiral;
+            }
+          }
+        }
+      }
+
+      if (!chosen) {
+        const v = DIR_MAP[st.dir] || DIR_VECS[0];
+        chosen = { ...computeBoxVec(st, v.vx, v.vy, v.anchor, 36, w, h, topOffset, pad), dist: 36 };
+      }
+
+      txt.setAttribute('text-anchor', chosen.anchor);
+      labelG.setAttribute('transform', `translate(${chosen.lx.toFixed(1)}, ${chosen.ly.toFixed(1)})`);
+      placedRects.push({ ...chosen.rect, owner: st.id });
+      if (chosen.rect.y2 > maxContentY) maxContentY = chosen.rect.y2;
+
+      if (chosen.dist >= 68) {
+        const closestX = Math.max(chosen.rect.x1 + pad, Math.min(st.x, chosen.rect.x2 - pad));
+        const closestY = Math.max(chosen.rect.y1 + pad, Math.min(st.y, chosen.rect.y2 - pad));
+        el('line', {
+          x1: st.x, y1: st.y,
+          x2: closestX.toFixed(1), y2: closestY.toFixed(1),
+          class: 'leader-line',
+          'data-lines': st.lines.join(','),
+          'data-group': st.group
+        }, layerLeaders);
+      }
+    });
+
+    updatePosterFrame(maxContentY);
+  }
+
+  function updatePosterFrame(maxContentY) {
+    const contentLayerIds = [
+      'layer-lrt-lines', 'layer-lines', 'layer-transfers', 'layer-leaders', 'layer-lrt-stops', 'layer-stations'
+    ];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = maxContentY || -Infinity;
+
+    contentLayerIds.forEach(id => {
+      const layer = document.getElementById(id);
+      if (!layer) return;
+      try {
+        const b = layer.getBBox();
+        if (b && b.width > 0 && b.height > 0) {
+          if (b.x < minX) minX = b.x;
+          if (b.y < minY) minY = b.y;
+          if (b.x + b.width > maxX) maxX = b.x + b.width;
+          if (b.y + b.height > maxY) maxY = b.y + b.height;
+        }
+      } catch (_) {}
+    });
+
+    if (!isFinite(minX) || !isFinite(maxX)) {
+      minX = 0; minY = 0; maxX = MAP_W; maxY = MAP_H - 180;
+    }
+
+    const PAD_X = 130;
+    const PAD_TOP = 115;
+    const DISC_TOP_GAP = 42;  // 收緊與上方站點的安全距離，將聲明與署名略往上提
+    const DISC_H = 152;       // 容納免責聲明＋繪製署名兩行並列
+    const PAD_BOTTOM = 215;   // 加大區塊下方至海報底框的留白緩衝，避免貼底或被右下角按鈕遮擋
+
+    const px = Math.floor(minX - PAD_X);
+    const py = Math.floor(minY - PAD_TOP);
+    const pw = Math.ceil((maxX - minX) + PAD_X * 2);
+    const discRectY = Math.round(maxY + DISC_TOP_GAP);
+    const ph = Math.ceil((discRectY + DISC_H + PAD_BOTTOM) - py);
+
+    posterBounds = { x: px, y: py, w: pw, h: ph };
+
+    const discRect  = document.getElementById('map-disclaimer-rect');
+    const discTxt   = document.getElementById('map-disclaimer-txt');
+    const creditTxt = document.getElementById('map-credit-txt');
+    if (discRect && discTxt) {
+      const boxW = Math.min(3160, pw - 160);
+      const centerX = (px + pw / 2).toFixed(1);
+      discRect.setAttribute('x', (px + (pw - boxW) / 2).toFixed(1));
+      discRect.setAttribute('y', discRectY.toFixed(1));
+      discRect.setAttribute('width', boxW.toFixed(1));
+      discRect.setAttribute('height', DISC_H.toFixed(1));
+      discTxt.setAttribute('x', centerX);
+      discTxt.setAttribute('y', (discRectY + 62).toFixed(1));
+      if (creditTxt) {
+        creditTxt.setAttribute('x', centerX);
+        creditTxt.setAttribute('y', (discRectY + 118).toFixed(1));
+      }
+    }
+
+    const bgRect    = document.getElementById('poster-bg');
+    const innerRect = document.getElementById('poster-inner-border');
+    const clipRect  = document.getElementById('poster-clip-rect');
+    if (bgRect) {
+      bgRect.setAttribute('x', px);
+      bgRect.setAttribute('y', py);
+      bgRect.setAttribute('width', pw);
+      bgRect.setAttribute('height', ph);
+    }
+    if (clipRect) {
+      clipRect.setAttribute('x', px + 8);
+      clipRect.setAttribute('y', py + 8);
+      clipRect.setAttribute('width', pw - 16);
+      clipRect.setAttribute('height', ph - 16);
+    }
+    if (innerRect) {
+      innerRect.setAttribute('x', px + 30);
+      innerRect.setAttribute('y', py + 30);
+      innerRect.setAttribute('width', pw - 60);
+      innerRect.setAttribute('height', ph - 60);
+    }
+
+    updateZoomLimits();
+  }
+
+  /* =========================================================
+     4. 視口縮放與手勢引擎（動態完整全覽下限 + 四邊拖曳牆 + 60vh iframe 優化）
+     ========================================================= */
+  const viewport   = document.getElementById('viewport');
+  const world      = document.getElementById('world');
+  const controls   = document.getElementById('controls');
+  const sheet      = document.getElementById('sheet');
+  const btnZoomIn  = document.getElementById('btnZoomIn');
+  const btnZoomOut = document.getElementById('btnZoomOut');
+
+  const view = { x: 0, y: 0, scale: 1, minScale: 0.05, maxScale: 3.0 };
+  let animFrame = null;
+
+  function getSafeMetrics() {
+    const rect = viewport.getBoundingClientRect();
+    const topPad = 44;
+    const edgePad = 10;
+    const sheetExtra = (sheet && sheet.classList.contains('open'))
+      ? Math.min(rect.height * 0.44, 185)
+      : 0;
+    return {
+      vw: rect.width || window.innerWidth,
+      vh: rect.height || window.innerHeight,
+      topPad,
+      edgePad,
+      sheetExtra
+    };
+  }
+
+  function updateZoomLimits() {
+    const { vw, vh, topPad, edgePad } = getSafeMetrics();
+    const availW = Math.max(120, vw - edgePad * 2);
+    const availH = Math.max(120, vh - topPad - edgePad);
+    const fitScale = Math.min(availW / posterBounds.w, availH / posterBounds.h);
+    view.minScale = Math.max(0.015, fitScale);
+    view.maxScale = Math.max(2.4, fitScale * 16);
+  }
+
+  function clampView(x, y, scale) {
+    const { vw, vh, topPad, edgePad, sheetExtra } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(view.maxScale, scale));
+    const rw = posterBounds.w * s;
+    const rh = posterBounds.h * s;
+
+    let nx = x, ny = y;
+    const availW = vw - edgePad * 2;
+    if (rw <= availW + 0.5) {
+      nx = (vw - rw) / 2 - posterBounds.x * s;
+    } else {
+      const maxX = edgePad - posterBounds.x * s;
+      const minX = vw - edgePad - (posterBounds.x + posterBounds.w) * s;
+      nx = Math.max(minX, Math.min(maxX, nx));
+    }
+
+    const usableBottom = vh - edgePad - sheetExtra;
+    const availH = Math.max(60, usableBottom - topPad);
+    if (rh <= (vh - topPad - edgePad) + 0.5 && sheetExtra === 0) {
+      ny = topPad + ((vh - topPad - edgePad) - rh) / 2 - posterBounds.y * s;
+    } else {
+      const maxY = topPad - posterBounds.y * s;
+      const minY = usableBottom - (posterBounds.y + posterBounds.h) * s;
+      if (minY > maxY) {
+        ny = topPad + (availH - rh) / 2 - posterBounds.y * s;
+      } else {
+        ny = Math.max(minY, Math.min(maxY, ny));
+      }
+    }
+    return { x: nx, y: ny, scale: s };
+  }
+
+  function syncZoomBtnState() {
+    if (btnZoomOut) btnZoomOut.classList.toggle('at-limit', view.scale <= view.minScale * 1.01);
+    if (btnZoomIn)  btnZoomIn.classList.toggle('at-limit', view.scale >= view.maxScale * 0.99);
+  }
+
+  function applyTransform(shouldClamp = true) {
+    if (shouldClamp) {
+      const c = clampView(view.x, view.y, view.scale);
+      view.x = c.x; view.y = c.y; view.scale = c.scale;
+    }
+    world.setAttribute('transform', `translate(${view.x.toFixed(2)}, ${view.y.toFixed(2)}) scale(${view.scale.toFixed(4)})`);
+    syncZoomBtnState();
+  }
+
+  function animateTo(targetX, targetY, targetScale, duration = 290) {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    const clamped = clampView(targetX, targetY, targetScale);
+    const sx = view.x, sy = view.y, ss = view.scale;
+    const t0 = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - t0) / duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      view.x = sx + (clamped.x - sx) * ease;
+      view.y = sy + (clamped.y - sy) * ease;
+      view.scale = ss + (clamped.scale - ss) * ease;
+      applyTransform(false);
+      if (p < 1) animFrame = requestAnimationFrame(step);
+      else applyTransform(true);
+    }
+    animFrame = requestAnimationFrame(step);
+  }
+
+  function focusPoint(wx, wy, targetScale = 0.56, instant = false) {
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(view.maxScale, targetScale));
+    const sheetOpen = sheet && sheet.classList.contains('open');
+    const centerY = sheetOpen ? (topPad + (vh - topPad) * 0.34) : (topPad + (vh - topPad) * 0.50);
+    const tx = vw / 2 - wx * s;
+    const ty = centerY - wy * s;
+    if (instant) {
+      view.x = tx; view.y = ty; view.scale = s;
+      applyTransform(true);
+    } else {
+      animateTo(tx, ty, s);
+    }
+  }
+
+  // 快捷視角 1：釜山市區核心（西面・南浦・札嘎其・釜山站・蓮山・沙上）
+  function focusCore(instant = false) {
+    updateZoomLimits();
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(0.58, Math.min(vw / (1900 * SCALE_LAYOUT), (vh - topPad) / (1350 * SCALE_LAYOUT))));
+    focusPoint(2050 * SCALE_LAYOUT + OFFSET_X, 1850 * SCALE_LAYOUT + OFFSET_Y, s, instant);
+  }
+
+  // 快捷視角 2：海雲台與東釜山海岸（廣安・水營・Centum・BEXCO・海雲台・松亭・奧西利亞）
+  function focusEast() {
+    updateZoomLimits();
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(0.62, Math.min(vw / (1550 * SCALE_LAYOUT), (vh - topPad) / (1100 * SCALE_LAYOUT))));
+    focusPoint(3320 * SCALE_LAYOUT + OFFSET_X, 1520 * SCALE_LAYOUT + OFFSET_Y, s, false);
+  }
+
+  // 快捷視角 3：全線總覽
+  function fitAll(instant = false) {
+    updateZoomLimits();
+    const c = clampView(0, 0, view.minScale);
+    if (instant) {
+      view.x = c.x; view.y = c.y; view.scale = c.scale;
+      applyTransform(true);
+    } else {
+      animateTo(c.x, c.y, c.scale);
+    }
+  }
+
+  function zoomAt(clientX, clientY, factor) {
+    const rect = viewport.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const newScale = Math.max(view.minScale, Math.min(view.maxScale, view.scale * factor));
+    const ratio = newScale / view.scale;
+    view.x = px - (px - view.x) * ratio;
+    view.y = py - (py - view.y) * ratio;
+    view.scale = newScale;
+    applyTransform(true);
+  }
+
+  let isDragging = false, hasMoved = false;
+  let lastX = 0, lastY = 0, downX = 0, downY = 0;
+
+  viewport.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (animFrame) cancelAnimationFrame(animFrame);
+    isDragging = true; hasMoved = false;
+    lastX = downX = e.clientX;
+    lastY = downY = e.clientY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) hasMoved = true;
+    view.x += e.clientX - lastX;
+    view.y += e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    applyTransform(true);
+  });
+
+  window.addEventListener('mouseup', () => { isDragging = false; });
+
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (animFrame) cancelAnimationFrame(animFrame);
+    zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.14 : 0.88);
+  }, { passive: false });
+
+  let pinchDist = 0, pinchMidX = 0, pinchMidY = 0, lastTapTime = 0;
+
+  viewport.addEventListener('touchstart', (e) => {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    if (e.touches.length === 1) {
+      isDragging = true; hasMoved = false;
+      lastX = downX = e.touches[0].clientX;
+      lastY = downY = e.touches[0].clientY;
+      const now = Date.now();
+      if (now - lastTapTime < 280 && !e.target.closest('.station-group')) {
+        zoomAt(lastX, lastY, 1.55);
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+      }
+    } else if (e.touches.length === 2) {
+      isDragging = false; hasMoved = true;
+      const t1 = e.touches[0], t2 = e.touches[1];
+      pinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      pinchMidX = (t1.clientX + t2.clientX) / 2;
+      pinchMidY = (t1.clientY + t2.clientY) / 2;
+    }
+  }, { passive: true });
+
+  viewport.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && isDragging) {
+      e.preventDefault();
+      const t = e.touches[0];
+      if (Math.hypot(t.clientX - downX, t.clientY - downY) > 8) hasMoved = true;
+      view.x += t.clientX - lastX;
+      view.y += t.clientY - lastY;
+      lastX = t.clientX; lastY = t.clientY;
+      applyTransform(true);
+    } else if (e.touches.length === 2) {
+      e.preventDefault();
+      const t1 = e.touches[0], t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+      if (pinchDist > 0) {
+        view.x += (midX - pinchMidX);
+        view.y += (midY - pinchMidY);
+        zoomAt(midX, midY, dist / pinchDist);
+      }
+      pinchDist = dist; pinchMidX = midX; pinchMidY = midY;
+    }
+  }, { passive: false });
+
+  viewport.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) pinchDist = 0;
+    if (e.touches.length === 0) isDragging = false;
+  });
+
+  viewport.addEventListener('click', () => {
+    if (hasMoved) return;
+    closeSheet();
+    closeLegend();
+  });
+
+  window.addEventListener('resize', () => {
+    updateZoomLimits();
+    applyTransform(true);
+  });
+
+  /* =========================================================
+     5. 車站資訊卡、圖層開關、6 條路線高亮篩選與即時搜尋
+     ========================================================= */
+  const sheetBadges    = document.getElementById('sheetBadges');
+  const sheetTitle     = document.getElementById('sheetTitle');
+  const sheetSub       = document.getElementById('sheetSub');
+  const sheetTags      = document.getElementById('sheetTags');
+  const transferBox    = document.getElementById('transferBox');
+  const transferList   = document.getElementById('transferList');
+  const transferNote   = document.getElementById('transferNote');
+  const layerHighlight = document.getElementById('layer-highlight');
+
+  function selectNode(id, shouldFocus = true) {
+    const st = nodesMap.get(id);
+    if (!st) return;
+
+    if (!visibleGroups[st.group]) toggleGroup(st.group, true);
+
+    layerHighlight.innerHTML = '';
+    el('circle', { cx: st.x, cy: st.y, r: 28, class: 'selected-ring' }, layerHighlight);
+
+    sheetBadges.innerHTML = '';
+    st.lines.forEach((lid, idx) => {
+      const cfg = LINES[lid];
+      const code = st.codes[idx] || st.codes[0] || '';
+      const b = document.createElement('span');
+      b.className = 'code-badge';
+      b.style.background = cfg.color;
+      b.textContent = code ? `${cfg.sys} ${code} · ${cfg.zh}` : `${cfg.sys} · ${cfg.zh}`;
+      sheetBadges.appendChild(b);
+    });
+
+    sheetTitle.textContent = st.zh;
+    sheetSub.textContent = `${st.en} · ${st.lines.map(lid => LINES[lid].name).join(' / ')}`;
+
+    sheetTags.innerHTML = '';
+    if (st.lines.length > 1) {
+      const t = document.createElement('span');
+      t.className = 'meta-tag';
+      t.textContent = `🔄 ${st.lines.length} 條路線站內轉乘`;
+      sheetTags.appendChild(t);
+    }
+    st.tags.forEach(tagText => {
+      const t = document.createElement('span');
+      t.className = 'meta-tag';
+      t.textContent = tagText;
+      sheetTags.appendChild(t);
+    });
+
+    transferList.innerHTML = '';
+    const notes = [];
+    let hasButtons = false;
+
+    // 1. 跨站步行轉乘跳轉按鈕（如 釜田 120 ⇄ 東海線 K110）
+    st.transfers.forEach(tr => {
+      const target = nodesMap.get(tr.target);
+      if (!target) return;
+      hasButtons = true;
+      notes.push(tr.note);
+      const cfg = LINES[target.lines[0]];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'transfer-btn';
+      btn.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${cfg.sys} ${target.codes[0] || ''}</span><span>前往 ${target.zh}</span>`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectNode(target.id, true);
+      });
+      transferList.appendChild(btn);
+    });
+
+    // 2. 同站多線轉乘高亮按鈕
+    if (st.lines.length > 1) {
+      hasButtons = true;
+      st.lines.forEach(lid => {
+        const cfg = LINES[lid];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'transfer-btn';
+        btn.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${cfg.sys}</span><span>高亮 ${cfg.zh}</span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          applyLineFilter(lid);
+        });
+        transferList.appendChild(btn);
+      });
+      notes.push('點擊路線按鈕可單線高亮顯示該路線完整走線，再點一次恢復全圖。');
+    }
+
+    if (hasButtons) {
+      transferBox.style.display = 'block';
+      transferNote.textContent = [...new Set(notes)].join('；');
+    } else {
+      transferBox.style.display = 'none';
+    }
+
+    sheet.classList.add('open');
+    controls.classList.add('hidden-by-sheet');
+    if (shouldFocus) focusPoint(st.x, st.y, Math.max(view.scale, 0.56));
+  }
+
+  function closeSheet() {
+    sheet.classList.remove('open');
+    controls.classList.remove('hidden-by-sheet');
+    layerHighlight.innerHTML = '';
+    applyTransform(true);
+  }
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+
+  // 圖層開關（市區地鐵 / 輕電鐵 / 東海線）
+  const visibleGroups = { metro: true, lrt: true, rail: true };
+
+  function syncLayerVisibility() {
+    document.querySelectorAll('[data-group]').forEach(node => {
+      const grp = node.getAttribute('data-group');
+      node.classList.toggle('layer-hidden', !visibleGroups[grp]);
+    });
+    document.querySelectorAll('[data-groups]').forEach(node => {
+      const grps = node.getAttribute('data-groups').split(',');
+      const hide = grps.some(g => !visibleGroups[g]);
+      node.classList.toggle('layer-hidden', hide);
+    });
+    document.querySelectorAll('.layer-toggle').forEach(btn => {
+      btn.classList.toggle('on', !!visibleGroups[btn.dataset.layer]);
+    });
+  }
+
+  function toggleGroup(groupName, forceState = null) {
+    visibleGroups[groupName] = forceState !== null ? forceState : !visibleGroups[groupName];
+    syncLayerVisibility();
+  }
+
+  document.querySelectorAll('.layer-toggle').forEach(btn => {
+    btn.addEventListener('click', () => toggleGroup(btn.dataset.layer));
+  });
+
+  // 路線篩選抽屜（含 sticky 置頂關閉鍵同步解除按鈕 active 狀態）
+  const legendToggle = document.getElementById('legendToggle');
+  const legendPanel  = document.getElementById('legendPanel');
+  const legendClose  = document.getElementById('legendClose');
+  const legendList   = document.getElementById('legendList');
+  let activeLineFilter = null;
+
+  function closeLegend() {
+    legendPanel.classList.remove('open');
+    legendToggle.classList.remove('active');
+  }
+
+  function applyLineFilter(lineId) {
+    activeLineFilter = (activeLineFilter === lineId) ? null : lineId;
+    if (activeLineFilter) {
+      const grp = LINES[activeLineFilter].group;
+      if (!visibleGroups[grp]) toggleGroup(grp, true);
+    }
+
+    document.querySelectorAll('.legend-chip').forEach(ch => {
+      ch.classList.toggle('active', ch.dataset.line === activeLineFilter);
+    });
+    document.querySelectorAll('.route-line, .lrt-ties').forEach(p => {
+      p.classList.toggle('dimmed', !!activeLineFilter && p.dataset.line !== activeLineFilter);
+    });
+    document.querySelectorAll('.station-group, .leader-line').forEach(g => {
+      const ls = g.dataset.lines.split(',');
+      g.classList.toggle('dimmed', !!activeLineFilter && !ls.includes(activeLineFilter));
+    });
+    document.querySelectorAll('.transfer-walk').forEach(c => {
+      const ls = c.dataset.lines.split(',');
+      c.classList.toggle('dimmed', !!activeLineFilter && !ls.includes(activeLineFilter));
+    });
+  }
+
+  Object.values(LINES).forEach(cfg => {
+    const chip = document.createElement('div');
+    chip.className = 'legend-chip';
+    chip.dataset.line = cfg.id;
+    const swatchStyle = cfg.style === 'lrt'
+      ? `background: repeating-linear-gradient(90deg, ${cfg.color} 0 5px, #FFFFFF 5px 8px); border: 1.5px solid ${cfg.color};`
+      : `background: ${cfg.color};`;
+    chip.innerHTML = `<span class="sys-tag" style="background:${cfg.color}">${cfg.sys}</span><span class="line-swatch" style="${swatchStyle}"></span><span>${cfg.zh} · ${cfg.name}</span>`;
+    chip.addEventListener('click', () => applyLineFilter(cfg.id));
+    legendList.appendChild(chip);
+  });
+
+  legendToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = legendPanel.classList.toggle('open');
+    legendToggle.classList.toggle('active', isOpen);
+  });
+
+  legendClose.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeLegend();
+  });
+
+  document.getElementById('legendReset').addEventListener('click', () => {
+    activeLineFilter = null;
+    applyLineFilter(null);
+  });
+
+  // 即時搜尋（支援中文、官方英文、站號與路線名稱）
+  const searchInput   = document.getElementById('searchInput');
+  const searchClear   = document.getElementById('searchClear');
+  const searchResults = document.getElementById('searchResults');
+
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    searchClear.classList.toggle('visible', q.length > 0);
+    if (!q) { searchResults.classList.remove('open'); return; }
+
+    searchResults.innerHTML = '';
+    const matches = [];
+
+    Object.values(LINES).forEach(cfg => {
+      const hay = `${cfg.sys} ${cfg.zh} ${cfg.name}`.toLowerCase();
+      if (hay.includes(q)) matches.push({ type: 'line', cfg });
+    });
+
+    nodesMap.forEach(st => {
+      const lineStr = st.lines.map(lid => `${LINES[lid].sys} ${LINES[lid].zh} ${LINES[lid].name}`).join(' ');
+      const hay = `${st.codes.join(' ')} ${st.zh} ${st.en} ${lineStr}`.toLowerCase();
+      if (hay.includes(q)) matches.push({ type: 'station', st });
+    });
+
+    if (matches.length === 0) {
+      searchResults.innerHTML = `<div class="search-item" style="color:#65829A;cursor:default;">找不到符合的車站或路線</div>`;
+    } else {
+      matches.slice(0, 15).forEach(entry => {
+        const div = document.createElement('div');
+        div.className = 'search-item';
+        if (entry.type === 'line') {
+          const cfg = entry.cfg;
+          div.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${cfg.sys}</span><span>${cfg.zh}</span><span class="search-en">單線高亮</span>`;
+          div.addEventListener('click', () => {
+            searchResults.classList.remove('open');
+            searchInput.blur();
+            activeLineFilter = null;
+            applyLineFilter(cfg.id);
+          });
+        } else {
+          const st = entry.st;
+          const cfg = LINES[st.lines[0]];
+          const badge = st.codes[0] ? `${cfg.sys} ${st.codes[0]}` : cfg.sys;
+          div.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${badge}</span><span>${st.zh}</span><span class="search-en">${st.en}</span>`;
+          div.addEventListener('click', () => {
+            searchResults.classList.remove('open');
+            searchInput.blur();
+            if (activeLineFilter && !st.lines.includes(activeLineFilter)) applyLineFilter(null);
+            selectNode(st.id, true);
+          });
+        }
+        searchResults.appendChild(div);
+      });
+    }
+    searchResults.classList.add('open');
+  });
+
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    searchClear.classList.remove('visible');
+    searchResults.classList.remove('open');
+    searchInput.focus();
+  });
+
+  // 右下角控制
+  document.getElementById('btnCore').addEventListener('click', () => focusCore(false));
+  document.getElementById('btnEast').addEventListener('click', focusEast);
+  document.getElementById('btnFit').addEventListener('click', () => fitAll(false));
+  document.getElementById('btnZoomIn').addEventListener('click', () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.3);
+  });
+  document.getElementById('btnZoomOut').addEventListener('click', () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.77);
+  });
+
+  /* =========================================================
+     6. 初始化與字體載入後再次校準防碰撞與圓角海報邊框
+     ========================================================= */
+  renderMap();
+  resolveLabelCollisions();
+  syncLayerVisibility();
+  focusCore(true);
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      resolveLabelCollisions();
+      syncLayerVisibility();
+      if (activeLineFilter) applyLineFilter(activeLineFilter);
+      applyTransform(true);
+    });
+  }
+})();
+</script>
+</body>
+</html>
