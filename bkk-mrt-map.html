@@ -1,0 +1,2814 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>曼谷全系統軌道與河運極簡拓樸圖（2027 iframe 精簡嵌入版）</title>
+<style>
+  :root {
+    --bg-mat: #D6ECF8;
+    --bg-paper: #EDF9FF;
+    --surface: rgba(255, 255, 255, 0.94);
+    --surface-solid: #FFFFFF;
+    --ink: #14283A;
+    --ink-muted: #4B6982;
+    --border: #B8DEF2;
+    --accent: #0E74B8;
+    --river-bank: #FFFFFF;
+    --river-water: #9FD9F8;
+    --shadow: 0 4px 16px rgba(20, 40, 58, 0.12);
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg-mat);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Inter", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ===== 精簡頂部控制列（專為 60–62vh iframe 顯示框設計） ===== */
+  .topbar {
+    position: fixed;
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .topbar > * { pointer-events: auto; }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 300px;
+  }
+
+  .search-input {
+    width: 100%;
+    height: 32px;
+    padding: 5px 28px 5px 12px;
+    font-size: 12px;
+    color: var(--ink);
+    background: var(--surface);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow);
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .search-input::placeholder { color: #7593AB; }
+  .search-input:focus { border-color: var(--accent); }
+
+  .search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background: #CFEAF8;
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .search-clear.visible { display: flex; }
+
+  .search-results {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    max-height: min(220px, calc(100vh - 54px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    display: none;
+    z-index: 45;
+  }
+  .search-results.open { display: block; }
+
+  .search-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 10px;
+    cursor: pointer;
+    border-bottom: 1px solid #E8F5FD;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .search-item:last-child { border-bottom: none; }
+  .search-item:hover, .search-item:active { background: #EAF7FF; }
+
+  .search-en {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    margin-left: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 110px;
+  }
+
+  .code-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5px 6px;
+    border-radius: 5px;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    height: 32px;
+    padding: 0 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .icon-btn.active {
+    background: var(--ink);
+    color: #FCFEFF;
+    border-color: var(--ink);
+  }
+
+  /* ===== 路線篩選彈窗（含固定置頂 sticky 標題列與關閉鈕） ===== */
+  .legend-panel {
+    position: fixed;
+    top: 44px;
+    right: 8px;
+    width: min(296px, calc(100vw - 16px));
+    max-height: calc(100vh - 54px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 12px 12px;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    z-index: 35;
+    display: none;
+  }
+  .legend-panel.open { display: block; }
+
+  .legend-sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 -12px 8px;
+    padding: 9px 12px 8px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid #DCEDF8;
+  }
+
+  .legend-sticky-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+
+  .legend-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #D7EFFC;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .legend-close:hover { background: #C2E5FA; }
+
+  .legend-section-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 2px 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .legend-reset {
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+
+  .layer-toggles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .layer-toggle {
+    padding: 5px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #FFFFFF;
+    color: var(--ink-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+  }
+  .layer-toggle.on {
+    background: #CBEBFF;
+    border-color: var(--accent);
+    color: #0E4D7A;
+  }
+
+  .legend-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .legend-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 8px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: rgba(255,255,255,0.82);
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 700;
+    transition: all 0.15s ease;
+  }
+  .legend-chip:hover { background: #E7F6FF; }
+  .legend-chip.active {
+    border-color: var(--ink);
+    background: #FFFFFF;
+    font-weight: 800;
+  }
+
+  .sys-tag {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1.5px 5px;
+    border-radius: 4px;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    min-width: 34px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .line-swatch {
+    width: 18px;
+    height: 5px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .disclaimer {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+  .disclaimer-credit {
+    margin-top: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+
+  /* ===== 精簡右下角視角與縮放按鈕 ===== */
+  .controls {
+    position: fixed;
+    right: 8px;
+    bottom: 8px;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .controls.hidden-by-sheet {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+  }
+
+  .view-pills {
+    display: flex;
+    gap: 5px;
+  }
+  .view-pills .icon-btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .zoom-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .ctrl-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s ease;
+  }
+  .ctrl-btn.at-limit {
+    opacity: 0.38;
+  }
+
+  /* ===== SVG 畫布（外圍陪襯霧藍底 #D6ECF8 ＋ 內含 #EDF9FF 圓角海報邊框） ===== */
+  #viewport {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    background-color: var(--bg-mat);
+  }
+  #viewport:active { cursor: grabbing; }
+
+  #map-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* 圓角海報邊框（外粗內細雙層框） */
+  .poster-bg {
+    fill: var(--bg-paper);
+    stroke: #7EBBE0;
+    stroke-width: 16;
+  }
+  .poster-inner-border {
+    fill: none;
+    stroke: #C2E4F7;
+    stroke-width: 4.5;
+    pointer-events: none;
+  }
+
+  /* SVG 圖層樣式 */
+  .river-bank-path {
+    fill: none;
+    stroke: var(--river-bank);
+    stroke-width: 96;
+    stroke-linecap: round;
+  }
+  .river-water-path {
+    fill: none;
+    stroke: var(--river-water);
+    stroke-width: 76;
+    stroke-linecap: round;
+  }
+
+  .route-line {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: opacity 0.2s ease;
+  }
+  .rail-ties {
+    fill: none;
+    stroke: #FFFFFF;
+    stroke-width: 7.4;
+    stroke-dasharray: 15 15;
+    stroke-linecap: butt;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .brt-line {
+    stroke-dasharray: 28 20;
+  }
+
+  .dimmed { opacity: 0.14 !important; }
+  .layer-hidden { display: none !important; }
+
+  .transfer-capsule {
+    fill: #FFFFFF;
+    stroke: #1E3245;
+    stroke-width: 4.8;
+    transition: opacity 0.2s ease;
+  }
+  .transfer-walk {
+    fill: none;
+    stroke: #567690;
+    stroke-width: 4.8;
+    stroke-dasharray: 8 9;
+    transition: opacity 0.2s ease;
+  }
+
+  .leader-line {
+    fill: none;
+    stroke: #5B7992;
+    stroke-width: 2.2;
+    stroke-dasharray: 4 4;
+    pointer-events: none;
+    opacity: 0.8;
+    transition: opacity 0.2s ease;
+  }
+  .leader-line.is-pier {
+    stroke: #E66900;
+  }
+
+  .station-group { cursor: pointer; transition: opacity 0.2s ease; }
+
+  /* 中英雙語放大 1.5 倍常駐顯示（固定明亮淺藍 #EDF9FF 描邊光暈） */
+  .station-label {
+    font-size: 36.0px;
+    font-weight: 700;
+    fill: #132535;
+    paint-order: stroke;
+    stroke: #EDF9FF;
+    stroke-width: 10.5px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .station-code-mini {
+    font-size: 28.5px;
+    font-weight: 800;
+    fill: #2B5270;
+    pointer-events: none;
+  }
+  .station-en-label {
+    font-size: 30.8px;
+    font-weight: 600;
+    fill: #2F506B;
+    paint-order: stroke;
+    stroke: #EDF9FF;
+    stroke-width: 8.8px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .station-group.is-major .station-label {
+    font-size: 41.2px;
+    font-weight: 800;
+    fill: #0A1826;
+    stroke-width: 11.5px;
+  }
+  .station-group.is-major .station-en-label {
+    font-size: 33.8px;
+    font-weight: 700;
+    fill: #1C3B56;
+    stroke-width: 9.6px;
+  }
+  .station-group.is-secondary .station-label {
+    font-size: 32.2px;
+    font-weight: 700;
+    fill: #4A392E;
+    stroke-width: 9.4px;
+  }
+  .station-group.is-secondary .station-en-label {
+    font-size: 27.8px;
+    font-weight: 600;
+    fill: #614C3E;
+    stroke-width: 8.0px;
+  }
+  .station-group.is-pier .station-label {
+    font-size: 36.0px;
+    font-weight: 800;
+    fill: #B84700;
+    stroke: #FFFFFF;
+    stroke-width: 10.5px;
+  }
+  .station-group.is-pier .station-en-label {
+    font-size: 30.0px;
+    font-weight: 700;
+    fill: #C25305;
+    stroke: #FFFFFF;
+    stroke-width: 8.8px;
+  }
+  .station-group.is-pier .station-code-mini {
+    fill: #E66200;
+  }
+
+  .outbound-arrow {
+    font-size: 36.0px;
+    font-weight: 800;
+    fill: #5E4A3C;
+    letter-spacing: 0.03em;
+    paint-order: stroke;
+    stroke: #EDF9FF;
+    stroke-width: 9.6px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  .river-label {
+    font-size: 37.5px;
+    font-weight: 800;
+    fill: #3282B5;
+    letter-spacing: 0.22em;
+    pointer-events: none;
+  }
+
+  .map-disclaimer-box {
+    fill: rgba(255, 255, 255, 0.92);
+    stroke: #B2DAF0;
+    stroke-width: 3.5;
+  }
+  .map-disclaimer-text {
+    font-size: 42px;
+    font-weight: 700;
+    fill: #3A5A74;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+  }
+  .map-credit-text {
+    font-size: 34px;
+    font-weight: 700;
+    fill: #4A6E8C;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+  }
+
+  .selected-ring {
+    fill: none;
+    stroke: #162B3D;
+    stroke-width: 5.5;
+    stroke-dasharray: 9 6;
+    animation: spinRing 9s linear infinite;
+  }
+  @keyframes spinRing {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: 100; }
+  }
+
+  /* ===== 精簡底部車站／碼頭資訊卡（不遮蔽 60vh 上半部地圖） ===== */
+  .sheet {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-width: 440px;
+    max-height: 48%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 auto;
+    padding: 11px 13px 12px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 10px 28px rgba(20, 40, 58, 0.18);
+    z-index: 40;
+    transform: translateY(135%);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sheet.open { transform: translateY(0); }
+
+  .sheet-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .sheet-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .sheet-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+
+  .sheet-sub {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .sheet-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #D7EFFC;
+    color: var(--ink-muted);
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .sheet-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
+  }
+
+  .meta-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2.5px 8px;
+    border-radius: 999px;
+    background: #E5F5FF;
+    color: #1F4766;
+  }
+  .meta-tag.flag-orange { background: #FFF0E0; color: #C25300; }
+  .meta-tag.flag-blue   { background: #DCF0FC; color: #125E8C; }
+  .meta-tag.flag-yellow { background: #FEF6DA; color: #8A6008; }
+  .meta-tag.flag-green  { background: #DFF5E6; color: #1B6E3A; }
+
+  .transfer-box {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .transfer-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+  }
+
+  .transfer-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .transfer-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4.5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #ECF8FF;
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .transfer-btn:hover { background: #D7F0FF; }
+
+  .transfer-note {
+    font-size: 10px;
+    color: var(--ink-muted);
+    margin-top: 5px;
+    line-height: 1.4;
+  }
+
+  /* ===== 多選路線篩選狀態膠囊與勾選標記 ===== */
+  .filter-count-badge {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #FFFFFF;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+  .filter-count-badge.visible {
+    display: inline-flex;
+  }
+  .icon-btn.active .filter-count-badge {
+    background: #57B8F0;
+    color: #0D2233;
+  }
+  .legend-chip.active, .lr-chip.active {
+    border-color: var(--accent);
+    background: #EAF7FF;
+    box-shadow: 0 0 0 1.5px rgba(14, 116, 184, 0.22);
+    font-weight: 800;
+  }
+  .chip-check {
+    margin-left: auto;
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border: 1.5px solid #B6DAF0;
+    background: #F4FBFF;
+    color: transparent;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+  }
+  .legend-chip.active .chip-check, .lr-chip.active .chip-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #FFFFFF;
+  }
+  .legend-selected-pill {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #D9F0FD;
+    color: #0B598E;
+    font-size: 10px;
+    font-weight: 800;
+  }
+
+  /* ===== SVG 海報正中上方典雅裝飾標題 ===== */
+  .map-title-outer {
+    fill: rgba(255, 255, 255, 0.94);
+    stroke: #7EBBE0;
+    stroke-width: 5.5;
+  }
+  .map-title-inner {
+    fill: none;
+    stroke: #C2E4F7;
+    stroke-width: 3;
+    pointer-events: none;
+  }
+  .map-title-zh {
+    font-size: 76px;
+    font-weight: 900;
+    fill: #14283A;
+    letter-spacing: 0.14em;
+    pointer-events: none;
+  }
+  .map-title-en {
+    font-size: 34px;
+    font-weight: 700;
+    fill: #3E6B8E;
+    letter-spacing: 0.22em;
+    pointer-events: none;
+  }
+  .map-title-orn-line {
+    stroke: #7EBBE0;
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  .map-title-orn-diamond {
+    fill: #0E74B8;
+    pointer-events: none;
+  }
+  .map-title-orn-dot {
+    fill: #9FD9F8;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 精簡頂部控制列 -->
+  <header class="topbar">
+    <div class="search-wrap">
+      <input id="searchInput" class="search-input" type="text" placeholder="搜尋中文、英文或站號（如 暹羅、E4）" autocomplete="off" />
+      <button id="searchClear" class="search-clear" aria-label="清除">×</button>
+      <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <button id="legendToggle" class="icon-btn" type="button"><span>路線篩選</span><span id="filterCountBadge" class="filter-count-badge"></span></button>
+  </header>
+
+  <!-- 圖層開關與路線篩選面板（含 sticky 固定置頂標題列與關閉鍵） -->
+  <aside id="legendPanel" class="legend-panel" aria-label="圖層與路線篩選">
+    <div class="legend-sticky-head">
+      <span class="legend-sticky-title">圖層與路線篩選</span>
+      <button id="legendClose" class="legend-close" type="button" aria-label="關閉路線篩選">×</button>
+    </div>
+
+    <div class="legend-section-title">
+      <span>次要圖層快速開關</span>
+    </div>
+    <div class="layer-toggles">
+      <button class="layer-toggle on" data-layer="brt" type="button">BRT 公車</button>
+      <button class="layer-toggle on" data-layer="srt_rail" type="button">SRT 國鐵</button>
+      <button class="layer-toggle on" data-layer="boat" type="button">河運碼頭</button>
+    </div>
+
+    <div class="legend-section-title">
+      <span>全系統路線（可多選）<span id="legendFilterHint" class="legend-selected-pill" style="display:none;"></span></span>
+      <button id="legendReset" class="legend-reset" type="button">顯示全部</button>
+    </div>
+    <div id="legendList" class="legend-list"></div>
+
+    <div class="disclaimer">
+      <div>本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。</div>
+      <div class="disclaimer-credit">Illustrated by Lynn Tu, 2027</div>
+    </div>
+  </aside>
+
+  <!-- SVG 互動畫布 -->
+  <main id="viewport">
+    <svg id="map-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="poster-shadow" x="-3%" y="-3%" width="106%" height="106%">
+          <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#14324A" flood-opacity="0.14" />
+        </filter>
+        <filter id="title-shadow" x="-6%" y="-12%" width="112%" height="132%">
+          <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#14324A" flood-opacity="0.11" />
+        </filter>
+        <clipPath id="poster-clip">
+          <rect id="poster-clip-rect" x="0" y="0" width="6872" height="5412" rx="84" ry="84" />
+        </clipPath>
+      </defs>
+      <g id="world">
+        <g id="layer-frame">
+          <rect id="poster-bg" class="poster-bg" x="0" y="0" width="6872" height="5412" rx="84" ry="84" filter="url(#poster-shadow)" />
+        </g>
+        <g id="layer-river-bg" clip-path="url(#poster-clip)"></g>
+        <g id="layer-srt-rail"></g>
+        <g id="layer-brt"></g>
+        <g id="layer-lines"></g>
+        <g id="layer-transfers"></g>
+        <g id="layer-leaders"></g>
+        <g id="layer-piers"></g>
+        <g id="layer-stations"></g>
+        <g id="layer-labels-extra"></g>
+        <g id="layer-frame-overlay">
+          <rect id="poster-inner-border" class="poster-inner-border" x="28" y="28" width="6816" height="5356" rx="60" ry="60" />
+        </g>
+        <g id="layer-highlight"></g>
+      </g>
+    </svg>
+  </main>
+
+  <!-- 精簡右下角視角與縮放按鈕（＋／－在上，核心／河岸／全覽置於最右下方） -->
+  <div id="controls" class="controls">
+    <div class="zoom-stack">
+      <button id="btnZoomIn" class="ctrl-btn" type="button" aria-label="放大">＋</button>
+      <button id="btnZoomOut" class="ctrl-btn" type="button" aria-label="縮小">－</button>
+    </div>
+    <div class="view-pills">
+      <button id="btnCore" class="icon-btn" type="button">核心</button>
+      <button id="btnRiver" class="icon-btn" type="button">河岸</button>
+      <button id="btnFit" class="icon-btn" type="button">全覽</button>
+    </div>
+  </div>
+
+  <!-- 精簡底部車站／碼頭資訊卡 -->
+  <section id="sheet" class="sheet" aria-live="polite">
+    <div class="sheet-top">
+      <div>
+        <div id="sheetBadges" class="sheet-badges"></div>
+        <h2 id="sheetTitle" class="sheet-title"></h2>
+        <p id="sheetSub" class="sheet-sub"></p>
+      </div>
+      <button id="sheetClose" class="sheet-close" type="button" aria-label="關閉">×</button>
+    </div>
+    <div id="sheetTags" class="sheet-tags"></div>
+    <div id="transferBox" class="transfer-box" style="display:none;">
+      <div class="transfer-label">可轉乘路線或碼頭（點擊跳轉）</div>
+      <div id="transferList" class="transfer-list"></div>
+      <div id="transferNote" class="transfer-note"></div>
+    </div>
+  </section>
+
+<script>
+(() => {
+  /* =========================================================
+     1. 三層視覺系統定義（明亮高飽和色票 · 兩倍粗軌 · 橘旗河船）
+     ========================================================= */
+  const LINES = {
+    sukhumvit: { id: 'sukhumvit', tier: 1, group: 'rapid', sys: 'BTS',  name: 'Sukhumvit Line',        zh: '淺綠線',   color: '#43B830', width: 26.0 },
+    silom:     { id: 'silom',     tier: 1, group: 'rapid', sys: 'BTS',  name: 'Silom Line',            zh: '深綠線',   color: '#007F5F', width: 26.0 },
+    gold:      { id: 'gold',      tier: 1, group: 'rapid', sys: 'APM',  name: 'Gold Line',             zh: '金線',     color: '#D49800', width: 20.8 },
+    blue:      { id: 'blue',      tier: 1, group: 'rapid', sys: 'MRT',  name: 'Blue Line',             zh: '藍線',     color: '#1565C0', width: 26.0 },
+    purple:    { id: 'purple',    tier: 1, group: 'rapid', sys: 'MRT',  name: 'Purple Line',           zh: '紫線',     color: '#8E3CC8', width: 23.2 },
+    yellow:    { id: 'yellow',    tier: 1, group: 'rapid', sys: 'MRT',  name: 'Yellow Line',           zh: '黃線',     color: '#F2B705', width: 23.2 },
+    pink:      { id: 'pink',      tier: 1, group: 'rapid', sys: 'MRT',  name: 'Pink Line',             zh: '粉紅線',   color: '#EC407A', width: 23.2 },
+    arl:       { id: 'arl',       tier: 1, group: 'rapid', sys: 'ARL',  name: 'Airport Rail Link',     zh: '機場快線', color: '#D81B43', width: 24.0 },
+    srt_dark:  { id: 'srt_dark',  tier: 1, group: 'rapid', sys: 'SRT',  name: 'Dark Red Line',         zh: '深紅線',   color: '#9E1A1A', width: 22.0 },
+    srt_light: { id: 'srt_light', tier: 1, group: 'rapid', sys: 'SRT',  name: 'Light Red Line',        zh: '淺紅線',   color: '#E35D6A', width: 22.0 },
+    brt:       { id: 'brt',       tier: 2, group: 'brt',      sys: 'BRT',  name: 'Bangkok BRT',           zh: '快捷公車', color: '#00A699', width: 16.0, style: 'dashed' },
+    srt_rail:  { id: 'srt_rail',  tier: 2, group: 'srt_rail', sys: 'RAIL', name: 'State Railway (SRT)',   zh: '泰國國鐵', color: '#796250', width: 16.0, style: 'rail' },
+    boat:      { id: 'boat',      tier: 3, group: 'boat',     sys: 'BOAT', name: 'Chao Phraya Express',   zh: '昭披耶河船', color: '#F57C00', width: 13.0, style: 'river' }
+  };
+
+  // 縮短站距（由 2.22 緊湊至 1.80，站距縮短約 19%），同時預留寬裕外圍擴圖留白避免邊界標籤裁切
+  const SCALE_LAYOUT = 1.80;
+  const OFFSET_X = 340;
+  const OFFSET_Y = 240;
+  const MAP_W = Math.round(3440 * SCALE_LAYOUT) + OFFSET_X * 2;
+  const MAP_H = Math.round(2740 * SCALE_LAYOUT) + OFFSET_Y * 2;
+
+  const nodesMap = new Map();
+  const linePaths = {};
+  const outboundLabels = [];
+
+  function addNode(id, code, zh, en, lineId, x, y, opts = {}) {
+    const existing = nodesMap.get(id);
+    if (existing) {
+      if (!existing.lines.includes(lineId)) existing.lines.push(lineId);
+      if (opts.altCode && !existing.altCodes.includes(opts.altCode)) existing.altCodes.push(opts.altCode);
+      if (opts.tags) existing.tags = [...new Set([...existing.tags, ...opts.tags])];
+      if (opts.major) existing.major = true;
+      return existing;
+    }
+    const node = {
+      id,
+      code: code || '',
+      altCodes: opts.altCode ? [opts.altCode] : [],
+      zh,
+      en,
+      lines: [lineId],
+      group: LINES[lineId].group,
+      x: Math.round(x),
+      y: Math.round(y),
+      dir: opts.dir || 'r', // r, l, t, b, tr, tl, br, bl
+      major: !!opts.major,
+      shape: opts.shape || 'circle',
+      tags: opts.tags || [],
+      flags: opts.flags || [],
+      subText: opts.subText || '',
+      transfers: []
+    };
+    nodesMap.set(id, node);
+    return node;
+  }
+
+  // list item: [code, zh, en, dir?, major?, tags?]
+  function placeSegment(lineId, list, p1, p2, defaultDir = 'r', includeStart = true, includeEnd = true, shape = 'circle') {
+    const n = list.length;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      let t;
+      if (n === 1) {
+        t = 0.5;
+      } else {
+        const s = includeStart ? 0 : -1;
+        const e = includeEnd ? n - 1 : n;
+        t = (i - s) / (e - s);
+      }
+      const x = p1[0] + (p2[0] - p1[0]) * t;
+      const y = p1[1] + (p2[1] - p1[1]) * t;
+      const item = list[i];
+      const st = addNode(item[0], item[0], item[1], item[2], lineId, x, y, {
+        dir: item[3] || defaultDir,
+        major: !!item[4],
+        tags: item[5] || [],
+        shape
+      });
+      pts.push([st.x, st.y]);
+    }
+    return pts;
+  }
+
+  /* =========================================================
+     2. 建構全系統寬裕拓樸網路（固定繁體中文站名 · 3440 × 2660）
+     ========================================================= */
+  function buildNetwork() {
+    // ---------- [第一層] 1. BTS 淺綠線 Sukhumvit Line (47站，跳過 N6) ----------
+    const sukPts = [];
+    sukPts.push(...placeSegment('sukhumvit', [
+      ['N24', '庫闊',             'Khu Khot'],
+      ['N23', '空軍路口',         'Yaek Kor Por Aor'],
+      ['N22', '皇家空軍博物館',   'Royal Thai Air Force Museum'],
+      ['N21', '蒲美蓬醫院',       'Bhumibol Adulyadej Hospital'],
+      ['N20', '沙潘邁',           'Saphan Mai'],
+      ['N19', '賽育',             'Sai Yud'],
+      ['N18', '拍鳳裕庭59巷',     'Phahon Yothin 59']
+    ], [1560, 72], [1560, 360], 'l'));
+
+    const n17 = addNode('N17', 'N17', '帕斯里瑪哈泰寺', 'Wat Phra Sri Mahathat', 'sukhumvit', 1560, 460, { dir: 'r', major: true });
+    sukPts.push([n17.x, n17.y]);
+
+    sukPts.push(...placeSegment('sukhumvit', [
+      ['N16', '第11步兵團',   '11th Infantry Regiment'],
+      ['N15', '邦布',         'Bang Bua'],
+      ['N14', '皇家林業局',   'Royal Forest Department'],
+      ['N13', '農業大學',     'Kasetsart University'],
+      ['N12', '塞納尼空',     'Sena Nikhom'],
+      ['N11', '拉差育庭',     'Ratchayothin'],
+      ['N10', '拍鳳裕庭24巷', 'Phahon Yothin 24']
+    ], [1560, 515], [1560, 805], 'r'));
+
+    const n9 = addNode('N9', 'N9', '拉拋五岔路口', 'Ha Yaek Lat Phrao', 'sukhumvit', 1560, 875, { dir: 'r', major: true });
+    const n8 = addNode('N8', 'N8', '蒙奇',         'Mo Chit',           'sukhumvit', 1480, 975, { dir: 'r', major: true });
+    sukPts.push([n9.x, n9.y], [n8.x, n8.y]);
+
+    sukPts.push(...placeSegment('sukhumvit', [
+      ['N7',  '沙潘奎',     'Saphan Khwai',     'l'],
+      ['N5',  '阿里',       'Ari',              'l'],
+      ['N4',  '沙那拋',     'Sanam Pao',        'l'],
+      ['N3',  '勝利紀念碑', 'Victory Monument', 'l', true],
+      ['N2',  '帕亞泰',     'Phaya Thai',       'l', true],
+      ['N1',  '拉差貼威',   'Ratchathewi',      'l'],
+      ['CEN', '暹羅',       'Siam',             'tr', true, ['市區雙線共構同月台轉乘']]
+    ], [1480, 975], [1480, 1460], 'l', false, true));
+    nodesMap.get('N7').y = 1030;
+    nodesMap.get('N5').y = 1085;
+    nodesMap.get('N4').y = 1140;
+    nodesMap.get('N3').y = 1195;
+    nodesMap.get('N2').y = 1245;
+    nodesMap.get('N1').y = 1355;
+
+    // E1-E4 與 E5-E7：中文短名水平上下交錯，清晰零重疊
+    const e1 = addNode('E1', 'E1', '奇隆',   'Chit Lom',    'sukhumvit', 1585, 1460, { dir: 'b' });
+    const e2 = addNode('E2', 'E2', '菲隆奇', 'Phloen Chit', 'sukhumvit', 1690, 1460, { dir: 't' });
+    const e3 = addNode('E3', 'E3', '娜娜',   'Nana',        'sukhumvit', 1795, 1460, { dir: 'b' });
+    const e4 = addNode('E4', 'E4', '阿索克', 'Asok',        'sukhumvit', 1900, 1460, { dir: 'bl', major: true, tags: ['緊鄰 Terminal 21 航站百貨'] });
+    const e5 = addNode('E5', 'E5', '澎蓬',   'Phrom Phong', 'sukhumvit', 2065, 1460, { dir: 'b' });
+    const e6 = addNode('E6', 'E6', '通羅',   'Thong Lo',    'sukhumvit', 2175, 1460, { dir: 't' });
+    const e7 = addNode('E7', 'E7', '億甲邁', 'Ekkamai',     'sukhumvit', 2285, 1460, { dir: 'b' });
+    const e8 = addNode('E8', 'E8', '帕卡農', 'Phra Khanong','sukhumvit', 2345, 1525, { dir: 'r' });
+    sukPts.push([e1.x, e1.y], [e2.x, e2.y], [e3.x, e3.y], [e4.x, e4.y], [e5.x, e5.y], [e6.x, e6.y], [e7.x, e7.y], [e8.x, e8.y]);
+
+    sukPts.push(...placeSegment('sukhumvit', [
+      ['E9',  '安努',     'On Nut'],
+      ['E10', '邦乍',     'Bang Chak'],
+      ['E11', '普納威提', 'Punnawithi'],
+      ['E12', '烏東素',   'Udom Suk'],
+      ['E13', '邦納',     'Bang Na'],
+      ['E14', '貝林',     'Bearing']
+    ], [2345, 1600], [2345, 2050], 'l'));
+
+    const e15 = addNode('E15', 'E15', '三龍', 'Samrong', 'sukhumvit', 2545, 2175, { dir: 'l', major: true });
+    sukPts.push([2345, 2110], [2475, 2175], [e15.x, e15.y], [2545, 2310]);
+
+    sukPts.push(...placeSegment('sukhumvit', [
+      ['E16', '普昭',           'Pu Chao',                   'b'],
+      ['E17', '三頭象神博物館', 'Chang Erawan',              't', true],
+      ['E18', '皇家海軍學院',   'Royal Thai Naval Academy',  'b'],
+      ['E19', '北欖',           'Pak Nam',                   't'],
+      ['E20', '席娜卡琳',       'Srinagarindra',             'b'],
+      ['E21', '帕沙',           'Phraek Sa',                 't'],
+      ['E22', '賽魯',           'Sai Luat',                  'b'],
+      ['E23', '凱哈',           'Kheha',                     't']
+    ], [2640, 2345], [3305, 2345], 't'));
+
+    linePaths.sukhumvit = [sukPts];
+
+    // ---------- [第一層] 2. BTS 深綠線 Silom Line (14站) ----------
+    const w1  = addNode('W1',  'W1',  '國家體育場', 'National Stadium', 'silom', 1320, 1460, { dir: 't' });
+    const cen = addNode('CEN', 'CEN', '暹羅',       'Siam',             'silom', 1480, 1460, { major: true });
+    const s1  = addNode('S1',  'S1',  '拉差丹利',   'Ratchadamri',      'silom', 1480, 1580, { dir: 'r' });
+    const s2  = addNode('S2',  'S2',  '莎拉當',     'Sala Daeng',       'silom', 1480, 1705, { dir: 'r', major: true });
+    const s3  = addNode('S3',  'S3',  '鐘那席',     'Chong Nonsi',      'silom', 1480, 1860, { dir: 'l', major: true });
+
+    const s4  = addNode('S4',  'S4',  '聖路易',     'Saint Louis',      'silom', 1310, 2005, { dir: 't' });
+    const s5  = addNode('S5',  'S5',  '蘇拉沙克',   'Surasak',          'silom', 1160, 2005, { dir: 'b' });
+    const s6  = addNode('S6',  'S6',  '沙潘塔克辛', 'Saphan Taksin',    'silom', 990,  2005, { dir: 'tr', major: true, tags: ['出站即達昭披耶河沙吞中央碼頭'] });
+    const s7  = addNode('S7',  'S7',  '吞武里城',   'Krung Thon Buri',  'silom', 775,  2005, { dir: 'b', major: true });
+    const s8  = addNode('S8',  'S8',  '大羅斗圈',   'Wongwian Yai',     'silom', 630,  2005, { dir: 't' });
+
+    const s9  = addNode('S9',  'S9',  '普尼密',     'Pho Nimit',        'silom', 545,  2050, { dir: 't' });
+    const s10 = addNode('S10', 'S10', '噠叻普',     'Talat Phlu',       'silom', 455,  2050, { dir: 't', major: true });
+    const s11 = addNode('S11', 'S11', '烏他卡',     'Wutthakat',        'silom', 355,  2050, { dir: 't', major: true });
+    const s12 = addNode('S12', 'S12', '邦瓦',       'Bang Wa',          'silom', 245,  2050, { dir: 'b', major: true });
+
+    linePaths.silom = [[
+      [w1.x, w1.y], [cen.x, cen.y], [s1.x, s1.y], [s2.x, s2.y], [s3.x, s3.y],
+      [1430, 2005], [s4.x, s4.y], [s5.x, s5.y], [s6.x, s6.y], [s7.x, s7.y], [s8.x, s8.y],
+      [585, 2050], [s9.x, s9.y], [s10.x, s10.y], [s11.x, s11.y], [s12.x, s12.y]
+    ]];
+
+    // ---------- [第一層] 3. APM 金線 Gold Line (3站) ----------
+    const g1 = addNode('G1', 'G1', '吞武里城', 'Krung Thon Buri', 'gold', 775, 1960, { dir: 'l', major: true });
+    const g2 = addNode('G2', 'G2', '乍能那空', 'Charoen Nakhon',  'gold', 775, 1895, { dir: 'l', major: true, tags: ['直通 ICONSIAM 暹羅天地與河岸碼頭'] });
+    const g3 = addNode('G3', 'G3', '空訕',     'Khlong San',      'gold', 775, 1830, { dir: 'l' });
+    linePaths.gold = [[[g1.x, g1.y], [g2.x, g2.y], [g3.x, g3.y]]];
+
+    // ---------- [第一層] 4. MRT 藍線 Blue Line (38站，「6」字形環狀+西延) ----------
+    const bl01 = addNode('BL01', 'BL01', '塔帕', 'Tha Phra', 'blue', 475, 1750, { dir: 'l', major: true, tags: ['藍線環狀與西延線雙層交會站'] });
+    const blWestUp = placeSegment('blue', [
+      ['BL02', '乍蘭13巷', 'Charan 13'],
+      ['BL03', '費猜',     'Fai Chai'],
+      ['BL04', '邦坤農',   'Bang Khun Non', 'l', true],
+      ['BL05', '邦伊堪',   'Bang Yi Khan'],
+      ['BL06', '詩琳通',   'Sirindhorn'],
+      ['BL07', '邦帕',     'Bang Phlat'],
+      ['BL08', '邦歐',     'Bang O']
+    ], [475, 1655], [475, 1080], 'l');
+    nodesMap.get('BL04').y = 1285;
+
+    const bl09 = addNode('BL09', 'BL09', '邦坡',       'Bang Pho',       'blue', 855,  975, { dir: 'b',  major: true });
+    const bl10 = addNode('BL10', 'BL10', '島本',       'Tao Poon',       'blue', 1000, 975, { dir: 'b',  major: true, altCode: 'PP16' });
+    const bl11 = addNode('BL11', 'BL11', '邦蘇',       'Bang Sue',       'blue', 1165, 975, { dir: 'b',  major: true });
+    const bl12 = addNode('BL12', 'BL12', '甘烹碧',     'Kamphaeng Phet', 'blue', 1310, 975, { dir: 't' });
+    const bl13 = addNode('BL13', 'BL13', '恰圖恰公園', 'Chatuchak Park', 'blue', 1435, 975, { dir: 'bl', major: true });
+    const bl14 = addNode('BL14', 'BL14', '拍鳳裕庭',   'Phahon Yothin',  'blue', 1560, 830, { dir: 'tl', major: true });
+    const bl15 = addNode('BL15', 'BL15', '拉拋',       'Lat Phrao',      'blue', 1945, 830, { dir: 'tl', major: true });
+
+    placeSegment('blue', [
+      ['BL16', '拉差達披色',             'Ratchadaphisek',                         'r'],
+      ['BL17', '蘇迪參',                 'Sutthisan',                              'r'],
+      ['BL18', '匯狂',                   'Huai Khwang',                            'r'],
+      ['BL19', '泰國文化中心',           'Thailand Cultural Centre',               'r'],
+      ['BL20', '拉瑪九世',               'Phra Ram 9',                             'r'],
+      ['BL21', '碧武里',                 'Phetchaburi',                            'l', true],
+      ['BL22', '蘇坤蔚',                 'Sukhumvit',                              'tr', true],
+      ['BL23', '詩麗吉王后國家會議中心', 'Queen Sirikit National Convention Centre','r'],
+      ['BL24', '孔堤',                   'Khlong Toei',                            'r']
+    ], [1945, 900], [1945, 1675], 'r');
+    nodesMap.get('BL16').y = 900;
+    nodesMap.get('BL17').y = 965;
+    nodesMap.get('BL18').y = 1030;
+    nodesMap.get('BL19').y = 1095;
+    nodesMap.get('BL20').y = 1160;
+    nodesMap.get('BL21').y = 1290;
+    nodesMap.get('BL22').y = 1460;
+    nodesMap.get('BL23').y = 1585;
+    nodesMap.get('BL24').y = 1675;
+
+    const bl25 = addNode('BL25', 'BL25', '倫披尼', 'Lumphini',     'blue', 1720, 1750, { dir: 't' });
+    const bl26 = addNode('BL26', 'BL26', '席隆',   'Si Lom',       'blue', 1480, 1750, { dir: 'b', major: true });
+    const bl27 = addNode('BL27', 'BL27', '山燕',   'Sam Yan',      'blue', 1355, 1750, { dir: 't' });
+    const bl28 = addNode('BL28', 'BL28', '華藍蓬', 'Hua Lamphong', 'blue', 1245, 1750, { dir: 't', major: true });
+    const bl29 = addNode('BL29', 'BL29', '龍蓮寺', 'Wat Mangkon',  'blue', 1135, 1750, { dir: 't', major: true, tags: ['緊鄰耀華力中國城'] });
+    const bl30 = addNode('BL30', 'BL30', '三峰',   'Sam Yot',      'blue', 1035, 1750, { dir: 'b' });
+    const bl31 = addNode('BL31', 'BL31', '沙南猜', 'Sanam Chai',   'blue', 935,  1750, { dir: 't', major: true, tags: ['步行可達臥佛寺與大皇宮'] });
+    const bl32 = addNode('BL32', 'BL32', '伊沙拉帕','Itsaraphap',  'blue', 665,  1750, { dir: 't' });
+
+    const blLoopPts = [
+      [bl01.x, bl01.y],
+      ...blWestUp,
+      [475, 975],
+      [bl09.x, bl09.y], [bl10.x, bl10.y], [bl11.x, bl11.y], [bl12.x, bl12.y], [bl13.x, bl13.y],
+      [bl14.x, bl14.y], [bl15.x, bl15.y],
+      [1945, 1750],
+      [bl25.x, bl25.y], [bl26.x, bl26.y], [bl27.x, bl27.y], [bl28.x, bl28.y],
+      [bl29.x, bl29.y], [bl30.x, bl30.y], [bl31.x, bl31.y], [bl32.x, bl32.y],
+      [bl01.x, bl01.y]
+    ];
+
+    const bl33 = addNode('BL33', 'BL33', '邦派', 'Bang Phai', 'blue', 360, 1885, { dir: 'l' });
+    const bl34 = addNode('BL34', 'BL34', '邦瓦', 'Bang Wa',   'blue', 245, 2005, { dir: 'l', major: true });
+    const blTail = placeSegment('blue', [
+      ['BL35', '碧甲盛48巷', 'Phetkasem 48'],
+      ['BL36', '帕西乍能',   'Phasi Charoen'],
+      ['BL37', '邦凱',       'Bang Khae'],
+      ['BL38', '叻頌',       'Lak Song']
+    ], [185, 2125], [185, 2380], 'l');
+
+    linePaths.blue = [
+      blLoopPts,
+      [[bl01.x, bl01.y], [bl33.x, bl33.y], [bl34.x, bl34.y], [185, 2065], ...blTail]
+    ];
+
+    // ---------- [第一層] 5. MRT 紫線 Purple Line (16站) ----------
+    addNode('BL10', 'BL10', '島本', 'Tao Poon', 'purple', 1000, 975, { altCode: 'PP16', major: true });
+    const pp15 = addNode('PP15', 'PP15', '邦松', 'Bang Son', 'purple', 1000, 845, { dir: 'r', major: true });
+    const ppDiag = placeSegment('purple', [
+      ['PP14', '旺沙旺',         'Wong Sawang'],
+      ['PP13', '提瓦農路口',     'Yaek Tiwanon'],
+      ['PP12', '公共衛生部',     'Ministry of Public Health'],
+      ['PP11', '暖武里市政中心', 'Nonthaburi Civic Center', 'l', true]
+    ], [930, 780], [720, 625], 'r');
+
+    const ppWest = [
+      addNode('PP10', 'PP10', '邦甲梭',     'Bang Krasor',            'purple', 625, 625, { dir: 't' }),
+      addNode('PP09', 'PP09', '暖武里1路口','Yaek Nonthaburi 1',      'purple', 545, 625, { dir: 'b' }),
+      addNode('PP08', 'PP08', '帕南告橋',   'Phra Nang Klao Bridge',  'purple', 470, 625, { dir: 't', major: true }),
+      addNode('PP07', 'PP07', '賽瑪',       'Sai Ma',                 'purple', 365, 625, { dir: 'b' }),
+      addNode('PP06', 'PP06', '邦拉諾塔伊', 'Bang Rak Noi Tha It',    'purple', 265, 625, { dir: 't' })
+    ].map(s => [s.x, s.y]);
+
+    const ppNorth = placeSegment('purple', [
+      ['PP05', '邦拉艾',     'Bang Rak Yai'],
+      ['PP04', '邦普',       'Bang Phlu'],
+      ['PP03', '邦艾三岔路口','Sam Yaek Bang Yai'],
+      ['PP02', '邦艾市場',   'Talad Bang Yai'],
+      ['PP01', '空邦派',     'Khlong Bang Phai']
+    ], [185, 545], [185, 205], 'r');
+
+    linePaths.purple = [[
+      [1000, 975], [pp15.x, pp15.y], ...ppDiag, ...ppWest, [185, 625], ...ppNorth
+    ]];
+
+    // ---------- [第一層] 6. MRT 黃線 Yellow Line (23站) ----------
+    const ylTop = placeSegment('yellow', [
+      ['YL01', '拉拋',     'Lat Phrao',     'tr', true],
+      ['YL02', '帕瓦納',   'Phawana',       'b'],
+      ['YL03', '促猜四巷', 'Chok Chai 4',   't'],
+      ['YL04', '拉拋71巷', 'Lat Phrao 71',  'b'],
+      ['YL05', '拉拋83巷', 'Lat Phrao 83',  't'],
+      ['YL06', '馬哈泰',   'Mahat Thai',    'b'],
+      ['YL07', '拉拋101巷','Lat Phrao 101', 't'],
+      ['YL08', '邦卡皮',   'Bang Kapi',     'tr']
+    ], [1990, 830], [2590, 830], 't');
+
+    const yl09 = addNode('YL09', 'YL09', '藍沙里路口', 'Yaek Lam Sali', 'yellow', 2590, 965,  { dir: 'r' });
+    const yl10 = addNode('YL10', 'YL10', '詩格里他',   'Si Kritha',     'yellow', 2590, 1105, { dir: 'r' });
+    const yl11 = addNode('YL11', 'YL11', '華瑪',       'Hua Mak',       'yellow', 2590, 1245, { dir: 'r', major: true });
+
+    const ylSouth = placeSegment('yellow', [
+      ['YL12', '格蘭坦',           'Kalantan'],
+      ['YL13', '詩努',             'Si Nut'],
+      ['YL14', '席娜卡琳38巷',     'Srinagarindra 38'],
+      ['YL15', '拉瑪九世皇家公園', 'Suan Luang Rama IX'],
+      ['YL16', '詩烏東',           'Si Udom'],
+      ['YL17', '詩嚴',             'Si Iam'],
+      ['YL18', '詩拉薩爾',         'Si La Salle'],
+      ['YL19', '詩貝林',           'Si Bearing'],
+      ['YL20', '詩丹',             'Si Dan'],
+      ['YL21', '詩帖帕',           'Si Thepha'],
+      ['YL22', '提帕萬',           'Thipphawan'],
+      ['YL23', '三龍',             'Samrong', 'r', true]
+    ], [2590, 1385], [2590, 2175], 'r');
+
+    linePaths.yellow = [[
+      ...ylTop, [yl09.x, yl09.y], [yl10.x, yl10.y], [yl11.x, yl11.y], ...ylSouth
+    ]];
+
+    // ---------- [第一層] 7. MRT 粉紅線 Pink Line (30主線 + 2支線) ----------
+    const pk1 = addNode('PK01', 'PK01', '暖武里市政中心', 'Nonthaburi Civic Center',     'pink', 720, 580, { dir: 'r', major: true });
+    const pk2 = addNode('PK02', 'PK02', '凱萊',           'Khae Rai',                    'pink', 668, 520, { dir: 'r' });
+    const pk3 = addNode('PK03', 'PK03', '沙南賓南',       'Sanambin Nam',                'pink', 616, 460, { dir: 'r' });
+    const pk4 = addNode('PK04', 'PK04', '沙瑪奇',         'Samakkhi',                    'pink', 555, 405, { dir: 'l' });
+    const pk5 = addNode('PK05', 'PK05', '皇家灌溉局',     'Royal Irrigation Department', 'pink', 555, 348, { dir: 'l' });
+    const pk6 = addNode('PK06', 'PK06', '巴革路口',       'Yaek Pak Kret',               'pink', 585, 305, { dir: 't' });
+
+    const pkMid = [
+      addNode('PK07', 'PK07', '巴革外環道',         'Pak Kret Bypass',               'pink', 665,  305, { dir: 'b' }),
+      addNode('PK08', 'PK08', '昌瓦塔納-巴革28巷',  'Chaeng Watthana - Pak Kret 28', 'pink', 755,  305, { dir: 't' }),
+      addNode('PK09', 'PK09', '詩拉',               'Si Rat',                        'pink', 840,  305, { dir: 'b' }),
+      addNode('PK10', 'PK10', '蒙通他尼',           'Muang Thong Thani',             'pink', 925,  305, { dir: 'b', major: true, tags: ['往 Impact 會展支線分岔站'] }),
+      addNode('PK11', 'PK11', '昌瓦塔納14巷',       'Chaeng Watthana 14',            'pink', 1015, 305, { dir: 't' }),
+      addNode('PK12', 'PK12', '政府行政中心',       'Government Complex',            'pink', 1100, 305, { dir: 'b' }),
+      addNode('PK13', 'PK13', '國家電信局',         'National Telecom',              'pink', 1185, 305, { dir: 't' })
+    ].map(s => [s.x, s.y]);
+
+    const pk14 = addNode('PK14', 'PK14', '叻四',           'Lak Si',                 'pink', 1310, 415, { dir: 'tr', major: true });
+    const pk15 = addNode('PK15', 'PK15', '帕那空皇家大學', 'Rajabhat Phranakhon',    'pink', 1435, 415, { dir: 'b' });
+    const pk16 = addNode('PK16', 'PK16', '帕斯里瑪哈泰寺', 'Wat Phra Sri Mahathat',  'pink', 1560, 415, { dir: 'tr', major: true });
+
+    const pkEast = placeSegment('pink', [
+      ['PK17', '藍茵他3巷',    'Ram Inthra 3',                 't'],
+      ['PK18', '拉巴考',       'Lat Pla Khao',                 'b'],
+      ['PK19', '藍茵他4公里',  'Ram Inthra Kor Mor 4',         't'],
+      ['PK20', '邁亞拉',       'Maiyalap',                     'b'],
+      ['PK21', '瓦差拉蓬',     'Vacharaphol',                  't'],
+      ['PK22', '藍茵他6公里',  'Ram Inthra Kor Mor 6',         'b'],
+      ['PK23', '庫本',         'Khu Bon',                      't'],
+      ['PK24', '藍茵他9公里',  'Ram Inthra Kor Mor 9',         'b'],
+      ['PK25', '藍茵他外環道', 'Outer Ring Road - Ram Inthra', 't'],
+      ['PK26', '諾帕拉',       'Nopparat',                     'b'],
+      ['PK27', '邦占',         'Bang Chan',                    't'],
+      ['PK28', '社他布邦彭',   'Setthabut Bamphen',            'b'],
+      ['PK29', '民武里市場',   'Min Buri Market',              't'],
+      ['PK30', '民武里',       'Min Buri',                     'b']
+    ], [1690, 415], [3210, 415], 't');
+
+    const pk10Pt = nodesMap.get('PK10');
+    const mt1 = addNode('MT01', 'MT01', 'Impact會展中心', 'Impact Muang Thong Thani', 'pink', pk10Pt.x, 215, { dir: 'l' });
+    const mt2 = addNode('MT02', 'MT02', '蒙通他尼湖',     'Lake Muang Thong Thani',   'pink', pk10Pt.x, 130, { dir: 'l' });
+
+    linePaths.pink = [
+      [[pk1.x, pk1.y], [pk2.x, pk2.y], [pk3.x, pk3.y], [pk4.x, pk4.y], [pk5.x, pk5.y], [pk6.x, pk6.y], ...pkMid, [pk14.x, pk14.y], [pk15.x, pk15.y], [pk16.x, pk16.y], ...pkEast],
+      [[pk10Pt.x, pk10Pt.y], [mt1.x, mt1.y], [mt2.x, mt2.y]]
+    ];
+
+    // ---------- [第一層] 8. ARL 機場快線 (8站，y=1245) ----------
+    const arlNodes = [
+      addNode('A8', 'A8', '帕亞泰',       'Phaya Thai',      'arl', 1525, 1245, { dir: 't',  major: true }),
+      addNode('A7', 'A7', '拉差巴洛',     'Ratchaprarop',    'arl', 1735, 1245, { dir: 't' }),
+      addNode('A6', 'A6', '瑪卡珊',       'Makkasan',        'arl', 1945, 1245, { dir: 'tr', major: true }),
+      addNode('A5', 'A5', '藍甘亨',       'Ramkhamhaeng',    'arl', 2245, 1245, { dir: 't' }),
+      addNode('A4', 'A4', '華瑪',         'Hua Mak',         'arl', 2545, 1245, { dir: 'tl', major: true }),
+      addNode('A3', 'A3', '班塔昌',       'Ban Thap Chang',  'arl', 2760, 1245, { dir: 't' }),
+      addNode('A2', 'A2', '叻甲挽',       'Lat Krabang',     'arl', 2960, 1245, { dir: 't' }),
+      addNode('A1', 'A1', '素萬那普機場', 'Suvarnabhumi',    'arl', 3165, 1195, { dir: 't',  major: true, tags: ['✈️ 素萬那普國際機場 (BKK)'] })
+    ];
+    linePaths.arl = [arlNodes.map(s => [s.x, s.y])];
+
+    // ---------- [第一層] 9. SRT 深紅線 Dark Red Line (10站) ----------
+    const rn01 = addNode('RN01', 'RN01', '阿皮瓦中央總站', 'Krung Thep Aphiwat', 'srt_dark', 1165, 930, {
+      dir: 'tl', major: true, altCode: 'RW01', tags: ['🚆 曼谷中央總站 · 泰國國鐵北／東北／南線長途列車總站']
+    });
+
+    const rnMid = placeSegment('srt_dark', [
+      ['RN02', '恰圖恰',     'Chatuchak'],
+      ['RN03', '沙棉納里寺', 'Wat Samian Nari'],
+      ['RN04', '邦肯',       'Bang Khen'],
+      ['RN05', '通松紅',     'Thung Song Hong'],
+      ['RN06', '叻四',       'Lak Si', 'l', true]
+    ], [1310, 780], [1310, 460], 'l');
+
+    const rnTop = placeSegment('srt_dark', [
+      ['RN07', '甘凱哈',   'Kan Kheha'],
+      ['RN08', '廊曼機場', 'Don Mueang', 'l', true, ['✈️ 廊曼國際機場 (DMK)']],
+      ['RN09', '叻霍',     'Lak Hok'],
+      ['RN10', '蘭實',     'Rangsit']
+    ], [1310, 275], [1310, 88], 'l');
+
+    linePaths.srt_dark = [[[rn01.x, rn01.y], [1310, 835], ...rnMid, ...rnTop]];
+
+    // ---------- [第一層] 10. SRT 淺紅線 Light Red Line (4站，y=800) ----------
+    addNode('RN01', 'RN01', '阿皮瓦中央總站', 'Krung Thep Aphiwat', 'srt_light', 1165, 930, { altCode: 'RW01', major: true });
+    const rw2 = addNode('RW02', 'RW02', '邦松',   'Bang Son',    'srt_light', 1000, 800, { dir: 'tl', major: true });
+    const rw3 = addNode('RW03', 'RW03', '邦班魯', 'Bang Bumru',  'srt_light', 675,  800, { dir: 't' });
+    const rw4 = addNode('RW04', 'RW04', '大林江', 'Taling Chan', 'srt_light', 505,  800, { dir: 't',  major: true });
+    linePaths.srt_light = [[[1165, 930], [1050, 800], [rw2.x, rw2.y], [rw3.x, rw3.y], [rw4.x, rw4.y]]];
+
+    // ---------- [第二層] 11. Bangkok BRT (14站，含 B3A/B4A) ----------
+    const b1 = addNode('B1', 'B1', '沙吞', 'Sathorn', 'brt', 1525, 1860, { dir: 'r', major: true, shape: 'square', tags: ['🚌 電動快捷公車起點（空橋直連 BTS 鐘那席站）'] });
+    const brtEast = placeSegment('brt', [
+      ['B2',  '阿坎松克羅',   'Arkan Songkhro'],
+      ['B3',  '曼谷理工學院', 'Technic Krungthep'],
+      ['B3A', '詹路北',       'Thanon Chan Nuea'],
+      ['B4',  '詹路',         'Thanon Chan'],
+      ['B4A', '詹路南',       'Thanon Chan Tai'],
+      ['B5',  '那拉拉瑪三路', 'Nararam 3']
+    ], [1600, 1930], [1600, 2245], 'r', true, true, 'square');
+
+    const brtSouth = placeSegment('brt', [
+      ['B6',  '丹寺',       'Wat Dan',         'b'],
+      ['B7',  '帕里瓦寺',   'Wat Pariwat',     't'],
+      ['B8',  '多邁寺',     'Wat Dok Mai',     'b'],
+      ['B9',  '拉瑪九世橋', 'Rama IX Bridge',  't'],
+      ['B10', '乍能拉',     'Charoen Rat',     'b'],
+      ['B11', '拉瑪三世橋', 'Rama III Bridge', 't']
+    ], [1480, 2345], [1020, 2345], 'b', true, true, 'square');
+
+    const b12 = addNode('B12', 'B12', '拉差帕勒', 'Ratchaphruek', 'brt', 455, 2095, { dir: 'b', major: true, shape: 'square', tags: ['🚌 電動快捷公車終點（空橋直連 BTS 噠叻普站）'] });
+
+    linePaths.brt = [[
+      [b1.x, b1.y], [1600, 1895], ...brtEast, [1600, 2345], ...brtSouth,
+      [715, 2345], [565, 2200], [b12.x, b12.y]
+    ]];
+
+    // ---------- [第二層] 12. SRT 泰國國鐵（大曼谷市區 4 支線） ----------
+    // 12A. 北線與東北線市區段
+    const srtHlp = addNode('SRT_HLP', 'RAIL', '華藍蓬火車站', 'Bangkok (Hua Lamphong)', 'srt_rail', 1245, 1795, {
+      dir: 'b', major: true, shape: 'square', subText: 'Bangkok (Hua Lamphong) · State Railway of Thailand',
+      tags: ['🚆 泰國國鐵東線全列車、北／東北／南線普通通勤車起點']
+    });
+    const srtYom = addNode('SRT_YOM', '', '永瑪拉',         'Yommarat Halt',            'srt_rail', 1165, 1545, { dir: 'l', shape: 'square' });
+    const srtRam = addNode('SRT_RAM', '', '拉瑪提波迪醫院', 'Ramathibodi Hospital Halt','srt_rail', 1165, 1345, { dir: 'l', shape: 'square' });
+    const srtSam = addNode('SRT_SAM', '', '三森',           'Sam Sen',                  'srt_rail', 1165, 1145, { dir: 'l', shape: 'square' });
+
+    const srtNorthPath = [
+      [srtHlp.x, srtHlp.y], [1165, 1715], [srtYom.x, srtYom.y], [srtRam.x, srtRam.y], [srtSam.x, srtSam.y],
+      [1165, 930], [1335, 835], [1335, 48]
+    ];
+    outboundLabels.push({ x: 1350, y: 40, text: '↑ 北線／東北線往大城 · 清邁 · 廊開', group: 'srt_rail' });
+
+    // 12B. 東線大曼谷段（y=1318，與 ARL 拉開 73px、與 BTS 拉開 142px）
+    const srtUru = addNode('SRT_E_URU', '', '烏魯蓬',         'Urupong Halt',          'srt_rail', 1320, 1350, { dir: 'b', shape: 'square' });
+    const srtPyt = addNode('SRT_E_PYT', '', '帕亞泰(國鐵)',   'Phayathai Halt',        'srt_rail', 1525, 1318, { dir: 'b', shape: 'square' });
+    const srtRpr = addNode('SRT_E_RPR', '', '拉差巴洛(國鐵)', 'Ratchaprarop (SRT)',    'srt_rail', 1695, 1318, { dir: 'b', shape: 'square' });
+    const srtMak = addNode('SRT_E_MAK', '', '瑪卡珊(國鐵)',   'Makkasan (SRT)',        'srt_rail', 1835, 1318, { dir: 'b', shape: 'square' });
+    const srtAsk = addNode('SRT_E_ASK', '', '阿索克(國鐵)',   'Asok Halt',             'srt_rail', 1995, 1318, { dir: 'b', shape: 'square' });
+    const srtKlt = addNode('SRT_E_KLT', '', '空丹',           'Khlong Tan',            'srt_rail', 2160, 1318, { dir: 'b', shape: 'square' });
+    const srtS71 = addNode('SRT_E_S71', '', '蘇坤蔚71巷',     'Sukhumvit 71 Halt',     'srt_rail', 2315, 1318, { dir: 'b', shape: 'square' });
+    const srtHmk = addNode('SRT_E_HMK', '', '華瑪(國鐵)',     'Hua Mak (SRT)',         'srt_rail', 2545, 1318, { dir: 'bl',shape: 'square' });
+    const srtBtc = addNode('SRT_E_BTC', '', '班塔昌(國鐵)',   'Ban Thap Chang (SRT)',  'srt_rail', 2740, 1318, { dir: 'b', shape: 'square' });
+    const srtSwl = addNode('SRT_E_SWL', '', '蘭文寺巷',       'Soi Wat Lan Boon',      'srt_rail', 2855, 1318, { dir: 't', shape: 'square' });
+    const srtLkb = addNode('SRT_E_LKB', '', '叻甲挽(國鐵)',   'Lat Krabang (SRT)',     'srt_rail', 2965, 1318, { dir: 'b', shape: 'square' });
+    const srtPck = addNode('SRT_E_PCK', '', '帕宗告',         'Phra Chom Klao',        'srt_rail', 3085, 1318, { dir: 't', shape: 'square' });
+    const srtHtk = addNode('SRT_E_HTK', '', '華塔克',         'Hua Takhe',             'srt_rail', 3205, 1318, { dir: 'b', shape: 'square', tags: ['🚆 東線大曼谷邊界站（續往北柳府／芭達雅）'] });
+
+    const srtEastPath = [
+      [srtHlp.x, srtHlp.y], [1245, 1565], [srtUru.x, srtUru.y], [1390, 1318],
+      [srtPyt.x, srtPyt.y], [srtRpr.x, srtRpr.y], [srtMak.x, srtMak.y], [srtAsk.x, srtAsk.y],
+      [srtKlt.x, srtKlt.y], [srtS71.x, srtS71.y], [srtHmk.x, srtHmk.y], [srtBtc.x, srtBtc.y],
+      [srtSwl.x, srtSwl.y], [srtLkb.x, srtLkb.y], [srtPck.x, srtPck.y], [srtHtk.x, srtHtk.y], [3350, 1318]
+    ];
+    outboundLabels.push({ x: 3040, y: 1410, text: '東線往芭達雅 / 亞蘭 →', group: 'srt_rail' });
+
+    // 12C. 南線大曼谷段（吞武里支線走藍線與河道間之空白廊道）
+    const srtTbr = addNode('SRT_S_TBR', 'RAIL', '吞武里火車站', 'Thon Buri', 'srt_rail', 685, 1250, {
+      dir: 't', major: true, shape: 'square', subText: 'Thon Buri · SRT Southern Line',
+      tags: ['🚆 往北碧府／桂河大橋普通列車起點（步行至 N11 碼頭）']
+    });
+    const srtJrn = addNode('SRT_S_JRN', '', '乍蘭沙尼翁',   'Charansanitwong Halt', 'srt_rail', 520, 1285, { dir: 'b', shape: 'square' });
+    const srtBrm = addNode('SRT_S_BRM', '', '邦拉瑪',       'Bang Ramat Halt',      'srt_rail', 595, 1100, { dir: 'r', shape: 'square' });
+    const srtTlc = addNode('SRT_S_TLC', '', '大林江轉運站', 'Taling Chan Junction', 'srt_rail', 505, 868,  { dir: 'b', major: true, shape: 'square' });
+    const srtBcp = addNode('SRT_S_BCP', '', '班欽普利',     'Ban Chimphli Halt',    'srt_rail', 400, 868,  { dir: 't', shape: 'square' });
+    const srtPs2 = addNode('SRT_S_PS2', '', '佛統二路',     'Phuttamonthon Sai 2',  'srt_rail', 300, 868,  { dir: 'b', shape: 'square' });
+    const srtSts = addNode('SRT_S_STS', '', '沙臘塔瑪梭',   'Sala Thammasop',       'srt_rail', 200, 868,  { dir: 't', shape: 'square' });
+    const srtSly = addNode('SRT_S_SLY', '', '沙臘亞',       'Salaya',               'srt_rail', 100, 868,  { dir: 'b', major: true, shape: 'square' });
+
+    const srtSouthMainPath = [
+      [1165, 930], [1035, 826], [675, 826], [585, 868], [srtTlc.x, srtTlc.y],
+      [srtBcp.x, srtBcp.y], [srtPs2.x, srtPs2.y], [srtSts.x, srtSts.y], [srtSly.x, srtSly.y], [38, 868]
+    ];
+    const srtSouthThonPath = [
+      [srtTbr.x, srtTbr.y], [625, 1285], [srtJrn.x, srtJrn.y], [595, 1215], [srtBrm.x, srtBrm.y], [595, 915], [srtTlc.x, srtTlc.y]
+    ];
+    outboundLabels.push({ x: 35, y: 815, text: '← 南線往佛統 · 北碧 · 華欣', group: 'srt_rail' });
+
+    // 12D. 美功鐵路大曼谷段
+    const srtMwy = addNode('SRT_M_WY', 'RAIL', '大羅斗圈(美功線)', 'Wongwian Yai (SRT)', 'srt_rail', 640, 2150, {
+      dir: 'r', shape: 'square', subText: 'Wongwian Yai · Maeklong Railway',
+      tags: ['🚆 獨立營運區間（距 BTS S8 步行約 10–15 分鐘）']
+    });
+    const srtMtp = addNode('SRT_M_TP', '', '噠叻普(美功線)', 'Talat Phlu (SRT)',      'srt_rail', 535, 2230, { dir: 'r', shape: 'square' });
+    const srtMwk = addNode('SRT_M_WK', '', '烏他卡(美功線)', 'Wutthakat (SRT)',       'srt_rail', 355, 2095, { dir: 'bl',major: true, shape: 'square' });
+    const srtMch = addNode('SRT_M_CH', '', '宗通／辛寺',     'Chom Thong / Wat Sing', 'srt_rail', 345, 2275, { dir: 'r', shape: 'square' });
+    const srtMbb = addNode('SRT_M_BB', '', '邦本／甘凱哈',   'Bang Bon / Kan Kheha',  'srt_rail', 315, 2370, { dir: 'r', shape: 'square' });
+    const srtMpd = addNode('SRT_M_PD', '', '蓬丹',           'Phrom Daen',            'srt_rail', 285, 2465, { dir: 'r', shape: 'square', tags: ['🚆 曼谷市界站（續往瑪哈猜渡口接美功鐵道）'] });
+
+    const srtMaeklongPath = [
+      [srtMwy.x, srtMwy.y], [srtMtp.x, srtMtp.y], [420, 2175], [srtMwk.x, srtMwk.y],
+      [srtMch.x, srtMch.y], [srtMbb.x, srtMbb.y], [srtMpd.x, srtMpd.y], [245, 2555]
+    ];
+    outboundLabels.push({ x: 155, y: 2595, text: '↙ 美功線往瑪哈猜 · 美功鐵道市場', group: 'srt_rail' });
+
+    linePaths.srt_rail = [srtNorthPath, srtEastPath, srtSouthMainPath, srtSouthThonPath, srtMaeklongPath];
+
+    // ---------- [第三層] 13. 昭披耶河交通船主要碼頭（17座，橘旗色＋東西岸交錯） ----------
+    const piersData = [
+      ['PIER_PNK',  '',    '帕南告橋碼頭',         'Phra Nang Klao Bridge Pier', 470, 670,  'l',  true,  ['orange', 'green']],
+      ['PIER_N30',  'N30', '暖武里碼頭',           'Nonthaburi (Pibul 3)',       630, 745,  'l',  true,  ['orange', 'yellow']],
+      ['PIER_N22',  'N22', '邦坡碼頭',             'Bang Po',                    805, 975,  'l',  true,  ['orange', 'yellow']],
+      ['PIER_N15',  'N15', '提威碼頭',             'Thewet',                     830, 1110, 'r',  false, ['orange', 'yellow', 'green']],
+      ['PIER_N13',  'N13', '帕阿提碼頭(考山路)',   'Phra Arthit',                830, 1180, 'r',  true,  ['orange', 'blue']],
+      ['PIER_N11',  'N11', '吞武里火車站碼頭',     'Thonburi Railway Station',   822, 1250, 'r',  true,  ['orange']],
+      ['PIER_N10',  'N10', '王朗市場碼頭',         'Wang Lang (Prannok)',        815, 1320, 'l',  false, ['orange', 'blue', 'yellow', 'green']],
+      ['PIER_N9',   'N9',  '塔昌碼頭(大皇宮)',     'Tha Chang',                  830, 1390, 'r',  true,  ['orange', 'blue']],
+      ['PIER_N8',   'N8',  '塔田碼頭(臥佛寺)',     'Tha Tien',                   835, 1460, 'r',  false, ['orange']],
+      ['PIER_ARUN', '',    '鄭王廟碼頭',           'Wat Arun Pier',              818, 1530, 'l',  true,  ['orange', 'blue']],
+      ['PIER_N7',   'N7',  '拉吉尼碼頭(花市)',     'Rajinee',                    855, 1605, 'r',  true,  ['orange', 'blue']],
+      ['PIER_N5',   'N5',  '拉差翁碼頭(中國城)',   'Ratchawong',                 905, 1815, 'r',  true,  ['orange', 'blue', 'yellow']],
+      ['PIER_N3',   'N3',  '四披耶碼頭',           'Si Phraya',                  920, 1872, 'r',  false, ['orange', 'yellow', 'green']],
+      ['PIER_ICON', '',    '暹羅天地碼頭',         'ICONSIAM Pier',              895, 1928, 'r',  true,  ['orange', 'blue']],
+      ['PIER_CEN',  'CEN', '沙吞中央碼頭',         'Sathorn (Central Pier)',     935, 2005, 'bl', true,  ['orange', 'blue', 'yellow', 'green']],
+      ['PIER_S3',   'S3',  '拉辛空寺碼頭',         'Wat Rajsingkorn',            945, 2125, 'r',  false, ['orange']],
+      ['PIER_ASIQ', '',    '河濱夜市碼頭',         'Asiatique The Riverfront',   955, 2200, 'r',  true,  ['blue']]
+    ];
+
+    piersData.forEach(([id, code, zh, en, x, y, dir, major, flags]) => {
+      addNode(id, code, zh, en, 'boat', x, y, {
+        dir, major, shape: 'diamond', flags,
+        subText: `${en} · Chao Phraya Express Boat`
+      });
+    });
+  }
+
+  /* =========================================================
+     3. 全系統跨線轉乘配對表
+     ========================================================= */
+  const CROSS_TRANSFERS = [
+    ['E4',   'BL22', '跨系統轉乘（空橋／地下出口連通，需重新計費）'],
+    ['N8',   'BL13', '跨系統轉乘（出站上下層連通，需重新計費）'],
+    ['N9',   'BL14', '跨系統轉乘（高架空橋連通，需重新計費）'],
+    ['S2',   'BL26', '跨系統轉乘（高架空橋連通，需重新計費）'],
+    ['BL21', 'A6',   '跨系統轉乘（高架空橋連通，需重新計費）'],
+    ['BL11', 'RN01', '跨系統轉乘（地下連通道往阿皮瓦中央總站）'],
+    ['N2',   'A8',   '跨系統轉乘（空橋連通，需重新計費）'],
+    ['N17',  'PK16', '跨系統轉乘（空橋連通，需重新計費）'],
+    ['E15',  'YL23', '跨系統轉乘（空橋連通，需重新計費）'],
+    ['S7',   'G1',   '站內連通道轉乘（APM 金線採獨立計費）'],
+    ['S12',  'BL34', '跨系統轉乘（空橋連通，需重新計費）'],
+    ['BL15', 'YL01', '跨系統轉乘（站外連通，需重新計費）'],
+    ['PP11', 'PK01', '跨系統轉乘（空橋連通，需重新計費）'],
+    ['PP15', 'RW02', '跨系統轉乘（連通道步行，需重新計費）'],
+    ['YL11', 'A4',   '跨系統轉乘（步行連通，需重新計費）'],
+    ['PK14', 'RN06', '跨系統轉乘（空橋連通，需重新計費）'],
+    ['S3',   'B1',   '空橋直連 Bangkok BRT 沙吞起點站'],
+    ['S10',  'B12',  '空橋直連 Bangkok BRT 拉差帕勒終點站'],
+    ['BL28', 'SRT_HLP',   '地下連通道直通華藍蓬火車站（東線及普通通勤車）'],
+    ['BL21', 'SRT_E_ASK', '地面出口緊鄰 SRT 東線阿索克火車站'],
+    ['A6',   'SRT_E_ASK', '出站地面轉乘 SRT 東線阿索克火車站'],
+    ['A8',   'SRT_E_PYT', '車站下方平交道月台轉乘 SRT 東線'],
+    ['A7',   'SRT_E_RPR', '平行共廊道，出站地面轉乘 SRT 東線'],
+    ['A4',   'SRT_E_HMK', '出站地面步行轉乘 SRT 東線'],
+    ['A3',   'SRT_E_BTC', '出站地面步行轉乘 SRT 東線'],
+    ['A2',   'SRT_E_LKB', '出站地面步行轉乘 SRT 東線'],
+    ['BL04', 'SRT_S_JRN', '高架下方地面月台轉乘 SRT 南線'],
+    ['RW04', 'SRT_S_TLC', '同站不同月台區轉乘 SRT 南線'],
+    ['S11',  'SRT_M_WK',  '站外短距步行轉乘 SRT 美功鐵路'],
+    ['S6',        'PIER_CEN',  '出站即達沙吞中央碼頭（橘／藍／黃／綠黃旗全停靠）'],
+    ['G2',        'PIER_ICON', '商場河岸出口即達暹羅天地 ICONSIAM 碼頭（橘／藍旗）'],
+    ['BL31',      'PIER_N7',   '步行約 5 分鐘至 N7 拉吉尼碼頭（橘／藍旗）'],
+    ['BL29',      'PIER_N5',   '步行約 10 分鐘至 N5 拉差翁碼頭（橘／藍／黃旗）'],
+    ['BL09',      'PIER_N22',  '步行約 3 分鐘至 N22 邦坡碼頭（橘／黃旗）'],
+    ['PP08',      'PIER_PNK',  '橋下直連帕南告橋碼頭（橘／綠黃旗停靠）'],
+    ['SRT_S_TBR', 'PIER_N11',  '步行約 5–8 分鐘至 N11 吞武里火車站碼頭（橘旗）']
+  ];
+
+  function bindTransfers() {
+    CROSS_TRANSFERS.forEach(([a, b, note]) => {
+      const nA = nodesMap.get(a);
+      const nB = nodesMap.get(b);
+      if (!nA || !nB) return;
+      nA.transfers.push({ target: b, note });
+      nB.transfers.push({ target: a, note });
+    });
+  }
+
+  function expandLayoutForBilingual() {
+    const s = SCALE_LAYOUT;
+    nodesMap.forEach(st => {
+      st.x = Math.round(st.x * s + OFFSET_X);
+      st.y = Math.round(st.y * s + OFFSET_Y);
+    });
+    Object.keys(linePaths).forEach(lid => {
+      linePaths[lid] = linePaths[lid].map(pts =>
+        pts.map(([x, y]) => [Math.round(x * s + OFFSET_X), Math.round(y * s + OFFSET_Y)])
+      );
+    });
+    outboundLabels.forEach(lbl => {
+      lbl.x = Math.round(lbl.x * s + OFFSET_X);
+      lbl.y = Math.round(lbl.y * s + OFFSET_Y);
+    });
+  }
+
+  /* =========================================================
+     4. SVG 繪圖引擎 + 自動防碰撞排字引擎（零重疊保證）
+     ========================================================= */
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs = {}, parent = null) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function buildRoundedPath(pts, radius = 26) {
+    if (pts.length < 2) return '';
+    let d = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+      const v1x = p0[0] - p1[0], v1y = p0[1] - p1[1];
+      const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+      const len1 = Math.hypot(v1x, v1y);
+      const len2 = Math.hypot(v2x, v2y);
+      if (len1 < 1 || len2 < 1) { d += ` L ${p1[0]} ${p1[1]}`; continue; }
+      const r = Math.min(radius, len1 / 2.2, len2 / 2.2);
+      const sx = p1[0] + (v1x / len1) * r;
+      const sy = p1[1] + (v1y / len1) * r;
+      const ex = p1[0] + (v2x / len2) * r;
+      const ey = p1[1] + (v2y / len2) * r;
+      d += ` L ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${p1[0]} ${p1[1]} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    }
+    const last = pts[pts.length - 1];
+    d += ` L ${last[0]} ${last[1]}`;
+    return d;
+  }
+
+  // 長中文站名智慧折行（超過 7 字折為兩行，放大 1.5 倍後仍緊湊不佔寬）
+  function splitZhName(zh) {
+    if (!zh || zh.length <= 7) return [zh];
+    for (const ch of ['(', '（', '／', '-']) {
+      const idx = zh.indexOf(ch);
+      if (idx >= 2) {
+        if (ch === '(' || ch === '（') return [zh.slice(0, idx), zh.slice(idx)];
+        return [zh.slice(0, idx + 1), zh.slice(idx + 1)];
+      }
+    }
+    const mid = Math.ceil(zh.length / 2);
+    return [zh.slice(0, mid), zh.slice(mid)];
+  }
+
+  // 長英文站名智慧折行（超過 18 字元折為精簡兩行，避免壓迫相鄰路線）
+  function splitEnName(en) {
+    if (!en || en.length <= 18) return [en];
+    const mid = Math.floor(en.length / 2);
+    let bestIdx = -1;
+    let bestDist = 999;
+    for (let i = 4; i < en.length - 4; i++) {
+      if (en[i] === ' ' || en[i] === '-' || en[i] === '/') {
+        const d = Math.abs(i - mid);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+    }
+    if (bestIdx === -1) return [en];
+    if (en[bestIdx] === ' ') return [en.slice(0, bestIdx), en.slice(bestIdx + 1)];
+    return [en.slice(0, bestIdx + 1).trim(), en.slice(bestIdx + 1).trim()];
+  }
+
+  const labelRecords = []; // 儲存標籤節點供防碰撞運算
+
+  function renderMap() {
+    const layerRiverBg   = document.getElementById('layer-river-bg');
+    const layerSrtRail   = document.getElementById('layer-srt-rail');
+    const layerBrt       = document.getElementById('layer-brt');
+    const layerLines     = document.getElementById('layer-lines');
+    const layerTransfers = document.getElementById('layer-transfers');
+    const layerPiers     = document.getElementById('layer-piers');
+    const layerStations  = document.getElementById('layer-stations');
+    const layerExtra     = document.getElementById('layer-labels-extra');
+
+    // A. 第三層底圖：純白岸線＋清亮水藍河道＋鮮明橘旗船航線（在 #EDF9FF 底上極清晰）
+    const rawRiver = 'M 435 0 C 440 230, 452 490, 470 670 C 495 710, 570 725, 630 745 C 720 780, 775 855, 805 975 C 830 1075, 832 1165, 820 1270 C 810 1355, 835 1430, 824 1530 C 820 1572, 845 1592, 855 1605 C 885 1690, 895 1765, 905 1815 C 918 1852, 925 1872, 895 1928 C 895 1962, 918 1982, 935 2005 C 945 2085, 952 2165, 962 2295 L 980 2660';
+    const riverTopX = Math.round(435 * SCALE_LAYOUT + OFFSET_X);
+    const riverBotX = Math.round(986 * SCALE_LAYOUT + OFFSET_X);
+    const riverCore = rawRiver.replace(/(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)/g, (_, x, y) =>
+      `${Math.round(parseFloat(x) * SCALE_LAYOUT + OFFSET_X)} ${Math.round(parseFloat(y) * SCALE_LAYOUT + OFFSET_Y)}`
+    );
+    const riverD = `M ${riverTopX} -900 L ${riverCore.slice(2)} L ${riverBotX} ${MAP_H + 600}`;
+
+    el('path', {
+      d: riverD, class: 'river-bank-path'
+    }, layerRiverBg);
+
+    el('path', {
+      d: riverD, class: 'river-water-path'
+    }, layerRiverBg);
+
+    el('path', {
+      d: riverD, fill: 'none', stroke: LINES.boat.color, 'stroke-width': LINES.boat.width,
+      'stroke-dasharray': '24 20', class: 'route-line', 'data-line': 'boat', 'data-group': 'boat'
+    }, layerRiverBg);
+
+    const rtx = Math.round(772 * SCALE_LAYOUT + OFFSET_X);
+    const rty = Math.round(1055 * SCALE_LAYOUT + OFFSET_Y);
+    const riverTxt = el('text', {
+      x: rtx, y: rty, class: 'river-label', transform: `rotate(-86 ${rtx} ${rty})`, 'text-anchor': 'middle'
+    }, layerRiverBg);
+    riverTxt.textContent = '昭披耶河 CHAO PHRAYA';
+
+    // B. 第二層：SRT 泰國國鐵（8px 雙軌枕木線）
+    (linePaths.srt_rail || []).forEach(pts => {
+      const d = buildRoundedPath(pts, 36);
+      el('path', {
+        d, class: 'route-line', 'data-line': 'srt_rail', 'data-group': 'srt_rail',
+        stroke: LINES.srt_rail.color, 'stroke-width': LINES.srt_rail.width
+      }, layerSrtRail);
+      el('path', {
+        d, class: 'rail-ties', 'data-line': 'srt_rail', 'data-group': 'srt_rail'
+      }, layerSrtRail);
+    });
+
+    outboundLabels.forEach(lbl => {
+      const t = el('text', {
+        x: lbl.x, y: lbl.y, class: 'outbound-arrow', 'data-group': lbl.group, 'data-line': lbl.group
+      }, layerExtra);
+      t.textContent = lbl.text;
+    });
+
+    // G. 路線圖內嵌免責聲明與繪製署名（兩行並列，排版後自動置中並往上保留充足底部緩衝）
+    const discG = el('g', { id: 'map-disclaimer-group', class: 'map-disclaimer-group' }, layerExtra);
+    el('rect', {
+      id: 'map-disclaimer-rect',
+      x: 0, y: 0, width: 3160, height: 152, rx: 44, ry: 44,
+      class: 'map-disclaimer-box'
+    }, discG);
+    const discTxt = el('text', {
+      id: 'map-disclaimer-txt',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-disclaimer-text'
+    }, discG);
+    discTxt.textContent = '本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。';
+    const creditTxt = el('text', {
+      id: 'map-credit-txt',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-credit-text'
+    }, discG);
+    creditTxt.textContent = 'Illustrated by Lynn Tu, 2027';
+
+    // 路線圖正中上方典雅裝飾標題（由 updatePosterFrame 自動水平置中並納入海報安全高度）
+    const titleG = el('g', { id: 'map-title-group', class: 'map-title-group' }, layerExtra);
+    el('rect', {
+      id: 'map-title-outer',
+      x: 0, y: 0, width: 2200, height: 224, rx: 48, ry: 48,
+      class: 'map-title-outer',
+      filter: 'url(#title-shadow)'
+    }, titleG);
+    el('rect', {
+      id: 'map-title-inner',
+      x: 14, y: 14, width: 2172, height: 196, rx: 36, ry: 36,
+      class: 'map-title-inner'
+    }, titleG);
+    el('line', { id: 'map-title-line-l', x1: 0, y1: 0, x2: 0, y2: 0, class: 'map-title-orn-line' }, titleG);
+    el('line', { id: 'map-title-line-r', x1: 0, y1: 0, x2: 0, y2: 0, class: 'map-title-orn-line' }, titleG);
+    el('polygon', { id: 'map-title-dia-l', points: '0,0 0,0 0,0 0,0', class: 'map-title-orn-diamond' }, titleG);
+    el('polygon', { id: 'map-title-dia-r', points: '0,0 0,0 0,0 0,0', class: 'map-title-orn-diamond' }, titleG);
+    el('circle', { id: 'map-title-dot-l1', cx: 0, cy: 0, r: 6.5, class: 'map-title-orn-dot' }, titleG);
+    el('circle', { id: 'map-title-dot-r1', cx: 0, cy: 0, r: 6.5, class: 'map-title-orn-dot' }, titleG);
+    el('circle', { id: 'map-title-dot-l2', cx: 0, cy: 0, r: 4.5, class: 'map-title-orn-dot' }, titleG);
+    el('circle', { id: 'map-title-dot-r2', cx: 0, cy: 0, r: 4.5, class: 'map-title-orn-dot' }, titleG);
+    const titleZh = el('text', {
+      id: 'map-title-zh',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-title-zh'
+    }, titleG);
+    titleZh.textContent = "曼谷捷運與河運路線圖";
+    const titleEn = el('text', {
+      id: 'map-title-en',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-title-en'
+    }, titleG);
+    titleEn.textContent = "BANGKOK TRANSIT & RIVER MAP";
+
+    // C. 第二層：Bangkok BRT（8px 亮青綠虛線）
+    (linePaths.brt || []).forEach(pts => {
+      el('path', {
+        d: buildRoundedPath(pts, 40),
+        class: 'route-line brt-line',
+        'data-line': 'brt',
+        'data-group': 'brt',
+        stroke: LINES.brt.color,
+        'stroke-width': LINES.brt.width
+      }, layerBrt);
+    });
+
+    // D. 第一層：10 條主實線快速軌道
+    const rapidOrder = ['srt_light', 'srt_dark', 'pink', 'purple', 'yellow', 'arl', 'blue', 'gold', 'silom', 'sukhumvit'];
+    rapidOrder.forEach(lineId => {
+      const cfg = LINES[lineId];
+      (linePaths[lineId] || []).forEach(pts => {
+        el('path', {
+          d: buildRoundedPath(pts, 40),
+          class: 'route-line',
+          'data-line': lineId,
+          'data-group': 'rapid',
+          stroke: cfg.color,
+          'stroke-width': cfg.width
+        }, layerLines);
+      });
+    });
+
+    // E. 跨線轉乘膠囊與步行虛線
+    CROSS_TRANSFERS.forEach(([a, b]) => {
+      const nA = nodesMap.get(a);
+      const nB = nodesMap.get(b);
+      if (!nA || !nB) return;
+      const dx = nB.x - nA.x;
+      const dy = nB.y - nA.y;
+      const dist = Math.hypot(dx, dy);
+      const groups = [...new Set([nA.group, nB.group])].join(',');
+      const linesAttr = [...new Set([...nA.lines, ...nB.lines])].join(',');
+
+      if (dist <= 126) {
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        const cx = (nA.x + nB.x) / 2;
+        const cy = (nA.y + nB.y) / 2;
+        const h = 44;
+        const w = dist + h;
+        el('rect', {
+          x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: h / 2, ry: h / 2,
+          transform: `rotate(${angle.toFixed(1)} ${cx} ${cy})`,
+          class: 'transfer-capsule',
+          'data-lines': linesAttr,
+          'data-groups': groups
+        }, layerTransfers);
+      } else {
+        el('line', {
+          x1: nA.x, y1: nA.y, x2: nB.x, y2: nB.y,
+          class: 'transfer-walk',
+          'data-lines': linesAttr,
+          'data-groups': groups
+        }, layerTransfers);
+      }
+    });
+
+    // F. 繪製車站與碼頭節點 + 固定中文標籤（全部始終顯示，不使用縮放分級）
+    nodesMap.forEach(st => {
+      const isShared = st.lines.length > 1 || st.transfers.length > 0;
+      const primaryCfg = LINES[st.lines[0]];
+      const isPier = st.group === 'boat';
+      const isSecondary = st.group === 'brt' || st.group === 'srt_rail';
+      const parentLayer = isPier ? layerPiers : layerStations;
+
+      const g = el('g', {
+        class: `station-group${st.major || isShared ? ' is-major' : ''}${isSecondary ? ' is-secondary' : ''}${isPier ? ' is-pier' : ''}`,
+        'data-id': st.id,
+        'data-lines': st.lines.join(','),
+        'data-group': st.group
+      }, parentLayer);
+
+      // 手機觸控感應區
+      el('circle', { cx: st.x, cy: st.y, r: 30, fill: 'transparent' }, g);
+
+      if (st.shape === 'diamond') {
+        const s = st.major ? 16.5 : 13.5;
+        el('polygon', {
+          points: `${st.x},${st.y - s} ${st.x + s},${st.y} ${st.x},${st.y + s} ${st.x - s},${st.y}`,
+          fill: '#FFFFFF',
+          stroke: '#E66200',
+          'stroke-width': 4.8
+        }, g);
+        el('circle', { cx: st.x, cy: st.y, r: 4.8, fill: '#F57C00' }, g);
+      } else if (st.shape === 'square') {
+        const sz = st.major ? 23.0 : 19.0;
+        el('rect', {
+          x: st.x - sz / 2, y: st.y - sz / 2, width: sz, height: sz, rx: 4.5,
+          fill: '#FFFFFF',
+          stroke: isShared ? '#162B3D' : primaryCfg.color,
+          'stroke-width': 4.6
+        }, g);
+      } else {
+        el('circle', {
+          cx: st.x, cy: st.y,
+          r: isShared ? 15.0 : 12.6,
+          fill: '#FFFFFF',
+          stroke: isShared ? '#162B3D' : primaryCfg.color,
+          'stroke-width': isShared ? 5.8 : 5.2
+        }, g);
+        if (st.lines.length > 1) {
+          el('circle', { cx: st.x, cy: st.y, r: 5.6, fill: primaryCfg.color }, g);
+        }
+      }
+
+      // 標籤容器：中英雙語固定並列（第一行：站號＋中文，第二行：官方英文）
+      const labelG = el('g', { class: 'label-wrap' }, g);
+      const txt = el('text', { x: 0, y: 0, 'text-anchor': 'start', class: 'station-label' }, labelG);
+
+      const hasCode = st.code && st.code !== 'RAIL';
+      const codeStr = hasCode ? (st.altCodes.length ? `${st.code}/${st.altCodes[0]} ` : `${st.code} `) : '';
+
+      const zhLines = splitZhName(st.zh);
+      const zhDyNext = (st.major || isShared) ? 45.0 : (isSecondary ? 36.5 : 40.5);
+      zhLines.forEach((zhPart, idx) => {
+        const zhLine = el('tspan', { x: 0, dy: idx === 0 ? 0 : zhDyNext }, txt);
+        if (idx === 0 && codeStr) {
+          const cs = el('tspan', { class: 'station-code-mini' }, zhLine);
+          cs.textContent = codeStr;
+        }
+        const ns = el('tspan', {}, zhLine);
+        ns.textContent = zhPart;
+      });
+
+      // 官方英文副標（放大 1.5 倍並智慧折行）
+      const enLines = splitEnName(st.en);
+      const enDyFirst = (st.major || isShared) ? 43.0 : (isSecondary ? 35.5 : 39.5);
+      const enDyNext  = (st.major || isShared) ? 37.5 : (isSecondary ? 31.0 : 34.5);
+      enLines.forEach((enPart, idx) => {
+        const enSpan = el('tspan', {
+          x: 0,
+          dy: idx === 0 ? enDyFirst : enDyNext,
+          class: 'station-en-label'
+        }, txt);
+        enSpan.textContent = enPart;
+      });
+
+      // 計算優先權：轉乘與大站最先定位，其次主線、碼頭、次要路線
+      let priority = 3;
+      if (st.major || isShared) priority = 1;
+      else if (st.group === 'rapid') priority = 2;
+      else if (st.group === 'boat') priority = 2.5;
+
+      labelRecords.push({ st, labelG, txt, priority });
+
+      g.addEventListener('click', (e) => {
+        if (hasMoved) return;
+        e.stopPropagation();
+        selectNode(st.id, false);
+      });
+    });
+  }
+
+  /* =========================================================
+     4B. 實時邊界框防碰撞排版（完全消除站名重疊）
+     ========================================================= */
+  function resolveLabelCollisions() {
+    const layerLeaders = document.getElementById('layer-leaders');
+    layerLeaders.innerHTML = '';
+
+    // 預先將所有車站圓點與出城方向箭頭加入佔位清單
+    const placedRects = [];
+    nodesMap.forEach(st => {
+      const r = st.major ? 25 : 20;
+      placedRects.push({ x1: st.x - r, y1: st.y - r, x2: st.x + r, y2: st.y + r, owner: st.id });
+    });
+    document.querySelectorAll('.outbound-arrow').forEach((node, idx) => {
+      try {
+        const b = node.getBBox();
+        if (b && b.width > 0) {
+          placedRects.push({ x1: b.x - 6, y1: b.y - 6, x2: b.x + b.width + 6, y2: b.y + b.height + 6, owner: `out_${idx}` });
+        }
+      } catch (_) {}
+    });
+
+    function overlaps(rect, ownerId) {
+      for (let i = 0; i < placedRects.length; i++) {
+        const b = placedRects[i];
+        if (b.owner === ownerId) continue;
+        if (rect.x1 < b.x2 && rect.x2 > b.x1 && rect.y1 < b.y2 && rect.y2 > b.y1) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // 16 方向候選向量（8 主方向 + 8 細微偏角，大幅降低緊湊站距下的碰撞率）
+    const DIR_VECS = [
+      { id: 'r',   vx:  1.00, vy:  0.00, anchor: 'start'  },
+      { id: 'l',   vx: -1.00, vy:  0.00, anchor: 'end'    },
+      { id: 't',   vx:  0.00, vy: -1.00, anchor: 'middle' },
+      { id: 'b',   vx:  0.00, vy:  1.00, anchor: 'middle' },
+      { id: 'tr',  vx:  0.78, vy: -0.78, anchor: 'start'  },
+      { id: 'tl',  vx: -0.78, vy: -0.78, anchor: 'end'    },
+      { id: 'br',  vx:  0.78, vy:  0.78, anchor: 'start'  },
+      { id: 'bl',  vx: -0.78, vy:  0.78, anchor: 'end'    },
+      { id: 'r_u', vx:  1.00, vy: -0.46, anchor: 'start'  },
+      { id: 'r_d', vx:  1.00, vy:  0.46, anchor: 'start'  },
+      { id: 'l_u', vx: -1.00, vy: -0.46, anchor: 'end'    },
+      { id: 'l_d', vx: -1.00, vy:  0.46, anchor: 'end'    },
+      { id: 't_r', vx:  0.48, vy: -1.00, anchor: 'middle' },
+      { id: 't_l', vx: -0.48, vy: -1.00, anchor: 'middle' },
+      { id: 'b_r', vx:  0.48, vy:  1.00, anchor: 'middle' },
+      { id: 'b_l', vx: -0.48, vy:  1.00, anchor: 'middle' }
+    ];
+    const DIR_MAP = Object.fromEntries(DIR_VECS.map(v => [v.id, v]));
+    const OPPOSITE = { r: 'l', l: 'r', t: 'b', b: 't', tr: 'bl', bl: 'tr', tl: 'br', br: 'tl' };
+
+    function dirOrder(pref) {
+      const arr = [];
+      if (DIR_MAP[pref]) arr.push(pref);
+      if (OPPOSITE[pref] && DIR_MAP[OPPOSITE[pref]]) arr.push(OPPOSITE[pref]);
+      DIR_VECS.forEach(v => { if (!arr.includes(v.id)) arr.push(v.id); });
+      return arr;
+    }
+
+    function computeBoxVec(st, vx, vy, anchor, dist, w, h, topOffset, pad) {
+      const lx = st.x + vx * dist;
+      let y1;
+      if (vy === 0) y1 = st.y - h / 2;
+      else if (vy < 0) y1 = st.y + vy * dist - h;
+      else y1 = st.y + vy * dist;
+      const ly = y1 - topOffset;
+
+      let x1;
+      if (anchor === 'start') x1 = lx;
+      else if (anchor === 'end') x1 = lx - w;
+      else x1 = lx - w / 2;
+
+      return {
+        lx, ly, anchor,
+        rect: { x1: x1 - pad, y1: y1 - pad, x2: x1 + w + pad, y2: y1 + h + pad }
+      };
+    }
+
+    labelRecords.sort((a, b) => a.priority - b.priority);
+
+    const DIST_TIERS = [34, 52, 76, 106, 142, 184, 232, 286, 348, 418, 496];
+    let maxContentY = Math.round(2600 * SCALE_LAYOUT + OFFSET_Y);
+
+    labelRecords.forEach(rec => {
+      const { st, labelG, txt } = rec;
+      txt.setAttribute('text-anchor', 'start');
+      const bb = txt.getBBox();
+      const w = bb.width || 96;
+      const h = bb.height || 40;
+      const topOffset = bb.y;
+      const pad = 8.0;
+
+      const dirs = dirOrder(st.dir);
+      let chosen = null;
+
+      // 第一階段：16 方向 × 11 距離階梯
+      outer:
+      for (let ti = 0; ti < DIST_TIERS.length; ti++) {
+        const dist = DIST_TIERS[ti];
+        for (let di = 0; di < dirs.length; di++) {
+          const v = DIR_MAP[dirs[di]];
+          const cand = computeBoxVec(st, v.vx, v.vy, v.anchor, dist, w, h, topOffset, pad);
+          if (!overlaps(cand.rect, st.id)) {
+            chosen = { ...cand, dist };
+            break outer;
+          }
+        }
+      }
+
+      // 第二階段：24 角度外擴螺旋搜尋（保證極端高密度區亦零重疊）
+      if (!chosen) {
+        spiral:
+        for (let dist = 560; dist <= 920; dist += 70) {
+          for (let k = 0; k < 24; k++) {
+            const ang = (k / 24) * Math.PI * 2;
+            const vx = Math.cos(ang);
+            const vy = Math.sin(ang);
+            const anchor = vx > 0.25 ? 'start' : (vx < -0.25 ? 'end' : 'middle');
+            const cand = computeBoxVec(st, vx, vy, anchor, dist, w, h, topOffset, pad);
+            if (!overlaps(cand.rect, st.id)) {
+              chosen = { ...cand, dist };
+              break spiral;
+            }
+          }
+        }
+      }
+
+      if (!chosen) {
+        const v = DIR_MAP[st.dir] || DIR_VECS[0];
+        chosen = { ...computeBoxVec(st, v.vx, v.vy, v.anchor, 36, w, h, topOffset, pad), dist: 36 };
+      }
+
+      txt.setAttribute('text-anchor', chosen.anchor);
+      labelG.setAttribute('transform', `translate(${chosen.lx.toFixed(1)}, ${chosen.ly.toFixed(1)})`);
+      placedRects.push({ ...chosen.rect, owner: st.id });
+      if (chosen.rect.y2 > maxContentY) maxContentY = chosen.rect.y2;
+
+      if (chosen.dist >= 68) {
+        const closestX = Math.max(chosen.rect.x1 + pad, Math.min(st.x, chosen.rect.x2 - pad));
+        const closestY = Math.max(chosen.rect.y1 + pad, Math.min(st.y, chosen.rect.y2 - pad));
+        el('line', {
+          x1: st.x, y1: st.y,
+          x2: closestX.toFixed(1), y2: closestY.toFixed(1),
+          class: `leader-line${st.group === 'boat' ? ' is-pier' : ''}`,
+          'data-lines': st.lines.join(','),
+          'data-group': st.group
+        }, layerLeaders);
+      }
+    });
+
+    // 計算全圖內容外框，將免責聲明置於最下方並同步繪製圓角海報邊框
+    updatePosterFrame(maxContentY);
+  }
+
+  let posterBounds = { x: 0, y: 0, w: MAP_W, h: MAP_H };
+
+  function updatePosterFrame(maxContentY) {
+    const contentLayerIds = [
+      'layer-srt-rail', 'layer-brt', 'layer-lines', 'layer-transfers',
+      'layer-leaders', 'layer-piers', 'layer-stations'
+    ];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = maxContentY || -Infinity;
+
+    contentLayerIds.forEach(id => {
+      const layer = document.getElementById(id);
+      if (!layer) return;
+      try {
+        const b = layer.getBBox();
+        if (b && b.width > 0 && b.height > 0) {
+          if (b.x < minX) minX = b.x;
+          if (b.y < minY) minY = b.y;
+          if (b.x + b.width > maxX) maxX = b.x + b.width;
+          if (b.y + b.height > maxY) maxY = b.y + b.height;
+        }
+      } catch (_) {}
+    });
+
+    // 也納入出城方向箭頭（不含免責聲明本身）
+    document.querySelectorAll('.outbound-arrow').forEach(node => {
+      try {
+        const b = node.getBBox();
+        if (b && b.width > 0) {
+          if (b.x < minX) minX = b.x;
+          if (b.y < minY) minY = b.y;
+          if (b.x + b.width > maxX) maxX = b.x + b.width;
+          if (b.y + b.height > maxY) maxY = b.y + b.height;
+        }
+      } catch (_) {}
+    });
+
+    if (!isFinite(minX) || !isFinite(maxX)) {
+      minX = 0; minY = 0; maxX = MAP_W; maxY = MAP_H - 180;
+    }
+
+    const PAD_X = 130;
+    const PAD_TOP = 115;
+    const TITLE_H = 224;      // 正中上方典雅雙語裝飾標題高度
+    const TITLE_BOTTOM_GAP = 86; // 標題與最北端站點／標籤的安全距離
+    const DISC_TOP_GAP = 42;  // 收緊與上方站點的安全距離，將聲明與署名略往上提
+    const DISC_H = 152;       // 容納免責聲明＋繪製署名兩行並列
+    const PAD_BOTTOM = 215;   // 加大區塊下方至海報底框的留白緩衝，避免貼底或被右下角按鈕遮擋
+
+    const px = Math.floor(minX - PAD_X);
+    const titleRectY = Math.floor(minY - TITLE_BOTTOM_GAP - TITLE_H);
+    const py = Math.floor(titleRectY - PAD_TOP);
+    const pw = Math.ceil((maxX - minX) + PAD_X * 2);
+    const discRectY = Math.round(maxY + DISC_TOP_GAP);
+    const ph = Math.ceil((discRectY + DISC_H + PAD_BOTTOM) - py);
+
+    posterBounds = { x: px, y: py, w: pw, h: ph };
+
+    // 更新正中上方裝飾標題與左右幾何飾紋
+    const titleOuter = document.getElementById('map-title-outer');
+    const titleInner = document.getElementById('map-title-inner');
+    const titleZhEl  = document.getElementById('map-title-zh');
+    const titleEnEl  = document.getElementById('map-title-en');
+    if (titleOuter && titleZhEl && titleEnEl) {
+      let zhW = 920, enW = 760;
+      try {
+        const zb = titleZhEl.getBBox();
+        const eb = titleEnEl.getBBox();
+        if (zb && zb.width > 100) zhW = zb.width;
+        if (eb && eb.width > 100) enW = eb.width;
+      } catch (_) {}
+      const titleBoxW = Math.min(pw - 200, Math.max(1760, Math.ceil(Math.max(zhW + 460, enW + 300))));
+      const titleX = px + (pw - titleBoxW) / 2;
+      const centerX = px + pw / 2;
+      titleOuter.setAttribute('x', titleX.toFixed(1));
+      titleOuter.setAttribute('y', titleRectY.toFixed(1));
+      titleOuter.setAttribute('width', titleBoxW.toFixed(1));
+      titleOuter.setAttribute('height', TITLE_H.toFixed(1));
+      if (titleInner) {
+        titleInner.setAttribute('x', (titleX + 14).toFixed(1));
+        titleInner.setAttribute('y', (titleRectY + 14).toFixed(1));
+        titleInner.setAttribute('width', (titleBoxW - 28).toFixed(1));
+        titleInner.setAttribute('height', (TITLE_H - 28).toFixed(1));
+      }
+      const zhY = titleRectY + 106;
+      const enY = titleRectY + 170;
+      titleZhEl.setAttribute('x', centerX.toFixed(1));
+      titleZhEl.setAttribute('y', zhY.toFixed(1));
+      titleEnEl.setAttribute('x', centerX.toFixed(1));
+      titleEnEl.setAttribute('y', enY.toFixed(1));
+
+      // 左右對稱飾線、菱形與圓點
+      const ornY = titleRectY + 82;
+      const innerEdgeL = Math.max(titleX + 64, centerX - zhW / 2 - 48);
+      const innerEdgeR = Math.min(titleX + titleBoxW - 64, centerX + zhW / 2 + 48);
+      const outerEdgeL = titleX + 54;
+      const outerEdgeR = titleX + titleBoxW - 54;
+      const lineL = document.getElementById('map-title-line-l');
+      const lineR = document.getElementById('map-title-line-r');
+      const diaL  = document.getElementById('map-title-dia-l');
+      const diaR  = document.getElementById('map-title-dia-r');
+      const dotL1 = document.getElementById('map-title-dot-l1');
+      const dotR1 = document.getElementById('map-title-dot-r1');
+      const dotL2 = document.getElementById('map-title-dot-l2');
+      const dotR2 = document.getElementById('map-title-dot-r2');
+      if (lineL && innerEdgeL - outerEdgeL > 44) {
+        lineL.setAttribute('x1', outerEdgeL.toFixed(1));
+        lineL.setAttribute('y1', ornY.toFixed(1));
+        lineL.setAttribute('x2', (innerEdgeL - 44).toFixed(1));
+        lineL.setAttribute('y2', ornY.toFixed(1));
+      }
+      if (lineR && outerEdgeR - innerEdgeR > 44) {
+        lineR.setAttribute('x1', (innerEdgeR + 44).toFixed(1));
+        lineR.setAttribute('y1', ornY.toFixed(1));
+        lineR.setAttribute('x2', outerEdgeR.toFixed(1));
+        lineR.setAttribute('y2', ornY.toFixed(1));
+      }
+      const dSize = 11;
+      const dxL = innerEdgeL - 10;
+      const dxR = innerEdgeR + 10;
+      if (diaL) diaL.setAttribute('points', `${dxL},${ornY - dSize} ${dxL + dSize},${ornY} ${dxL},${ornY + dSize} ${dxL - dSize},${ornY}`);
+      if (diaR) diaR.setAttribute('points', `${dxR},${ornY - dSize} ${dxR + dSize},${ornY} ${dxR},${ornY + dSize} ${dxR - dSize},${ornY}`);
+      if (dotL1) { dotL1.setAttribute('cx', (dxL - 22).toFixed(1)); dotL1.setAttribute('cy', ornY.toFixed(1)); }
+      if (dotR1) { dotR1.setAttribute('cx', (dxR + 22).toFixed(1)); dotR1.setAttribute('cy', ornY.toFixed(1)); }
+      if (dotL2) { dotL2.setAttribute('cx', (outerEdgeL - 14).toFixed(1)); dotL2.setAttribute('cy', ornY.toFixed(1)); }
+      if (dotR2) { dotR2.setAttribute('cx', (outerEdgeR + 14).toFixed(1)); dotR2.setAttribute('cy', ornY.toFixed(1)); }
+    }
+
+    const discRect  = document.getElementById('map-disclaimer-rect');
+    const discTxt   = document.getElementById('map-disclaimer-txt');
+    const creditTxt = document.getElementById('map-credit-txt');
+    if (discRect && discTxt) {
+      const boxW = Math.min(3160, pw - 160);
+      const centerX = (px + pw / 2).toFixed(1);
+      discRect.setAttribute('x', (px + (pw - boxW) / 2).toFixed(1));
+      discRect.setAttribute('y', discRectY.toFixed(1));
+      discRect.setAttribute('width', boxW.toFixed(1));
+      discRect.setAttribute('height', DISC_H.toFixed(1));
+      discTxt.setAttribute('x', centerX);
+      discTxt.setAttribute('y', (discRectY + 62).toFixed(1));
+      if (creditTxt) {
+        creditTxt.setAttribute('x', centerX);
+        creditTxt.setAttribute('y', (discRectY + 118).toFixed(1));
+      }
+    }
+
+    // 同步更新外圍圓角海報框、內細框與河道裁切區
+    const bgRect    = document.getElementById('poster-bg');
+    const innerRect = document.getElementById('poster-inner-border');
+    const clipRect  = document.getElementById('poster-clip-rect');
+    if (bgRect) {
+      bgRect.setAttribute('x', px);
+      bgRect.setAttribute('y', py);
+      bgRect.setAttribute('width', pw);
+      bgRect.setAttribute('height', ph);
+    }
+    if (clipRect) {
+      clipRect.setAttribute('x', px + 8);
+      clipRect.setAttribute('y', py + 8);
+      clipRect.setAttribute('width', pw - 16);
+      clipRect.setAttribute('height', ph - 16);
+    }
+    if (innerRect) {
+      innerRect.setAttribute('x', px + 30);
+      innerRect.setAttribute('y', py + 30);
+      innerRect.setAttribute('width', pw - 60);
+      innerRect.setAttribute('height', ph - 60);
+    }
+
+    updateZoomLimits();
+  }
+
+  /* =========================================================
+     5. 視口縮放與手勢引擎（動態完整全覽下限 + 四邊拖曳牆 + 60vh iframe 優化）
+     ========================================================= */
+  const viewport   = document.getElementById('viewport');
+  const world      = document.getElementById('world');
+  const controls   = document.getElementById('controls');
+  const sheet      = document.getElementById('sheet');
+  const btnZoomIn  = document.getElementById('btnZoomIn');
+  const btnZoomOut = document.getElementById('btnZoomOut');
+
+  const view = { x: 0, y: 0, scale: 1, minScale: 0.08, maxScale: 3.0 };
+  let animFrame = null;
+
+  function getSafeMetrics() {
+    const rect = viewport.getBoundingClientRect();
+    const topPad = 44; // 保留給精簡頂部搜尋列，避免地圖頂緣被遮住
+    const edgePad = 10;
+    const sheetExtra = (sheet && sheet.classList.contains('open'))
+      ? Math.min(rect.height * 0.44, 185)
+      : 0;
+    return {
+      vw: rect.width || window.innerWidth,
+      vh: rect.height || window.innerHeight,
+      topPad,
+      edgePad,
+      sheetExtra
+    };
+  }
+
+  function updateZoomLimits() {
+    const { vw, vh, topPad, edgePad } = getSafeMetrics();
+    const availW = Math.max(120, vw - edgePad * 2);
+    const availH = Math.max(120, vh - topPad - edgePad);
+    // 完整全覽下限（contain）：縮到剛好完整呈現整個圓角海報即停住，不再無限縮小
+    const fitScale = Math.min(availW / posterBounds.w, availH / posterBounds.h);
+    view.minScale = Math.max(0.02, fitScale);
+    view.maxScale = Math.max(2.4, fitScale * 14);
+  }
+
+  function clampView(x, y, scale) {
+    const { vw, vh, topPad, edgePad, sheetExtra } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(view.maxScale, scale));
+    const rw = posterBounds.w * s;
+    const rh = posterBounds.h * s;
+
+    let nx = x;
+    let ny = y;
+
+    // 水平邊界限制：小於視窗寬度時置中鎖定；大於視窗時貼齊左右邊界不露無盡底色
+    const availW = vw - edgePad * 2;
+    if (rw <= availW + 0.5) {
+      nx = (vw - rw) / 2 - posterBounds.x * s;
+    } else {
+      const maxX = edgePad - posterBounds.x * s;
+      const minX = vw - edgePad - (posterBounds.x + posterBounds.w) * s;
+      nx = Math.max(minX, Math.min(maxX, nx));
+    }
+
+    // 垂直邊界限制：考量頂部搜尋列與開啟中底部資訊卡
+    const usableBottom = vh - edgePad - sheetExtra;
+    const availH = Math.max(60, usableBottom - topPad);
+    if (rh <= (vh - topPad - edgePad) + 0.5 && sheetExtra === 0) {
+      ny = topPad + ((vh - topPad - edgePad) - rh) / 2 - posterBounds.y * s;
+    } else {
+      const maxY = topPad - posterBounds.y * s;
+      const minY = usableBottom - (posterBounds.y + posterBounds.h) * s;
+      if (minY > maxY) {
+        ny = topPad + (availH - rh) / 2 - posterBounds.y * s;
+      } else {
+        ny = Math.max(minY, Math.min(maxY, ny));
+      }
+    }
+
+    return { x: nx, y: ny, scale: s };
+  }
+
+  function syncZoomBtnState() {
+    if (btnZoomOut) btnZoomOut.classList.toggle('at-limit', view.scale <= view.minScale * 1.01);
+    if (btnZoomIn)  btnZoomIn.classList.toggle('at-limit', view.scale >= view.maxScale * 0.99);
+  }
+
+  function applyTransform(shouldClamp = true) {
+    if (shouldClamp) {
+      const c = clampView(view.x, view.y, view.scale);
+      view.x = c.x;
+      view.y = c.y;
+      view.scale = c.scale;
+    }
+    world.setAttribute('transform', `translate(${view.x.toFixed(2)}, ${view.y.toFixed(2)}) scale(${view.scale.toFixed(4)})`);
+    syncZoomBtnState();
+  }
+
+  function animateTo(targetX, targetY, targetScale, duration = 290) {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    const clamped = clampView(targetX, targetY, targetScale);
+    const sx = view.x, sy = view.y, ss = view.scale;
+    const t0 = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - t0) / duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      view.x = sx + (clamped.x - sx) * ease;
+      view.y = sy + (clamped.y - sy) * ease;
+      view.scale = ss + (clamped.scale - ss) * ease;
+      applyTransform(false);
+      if (p < 1) animFrame = requestAnimationFrame(step);
+      else applyTransform(true);
+    }
+    animFrame = requestAnimationFrame(step);
+  }
+
+  function focusPoint(wx, wy, targetScale = 0.65, instant = false) {
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(view.maxScale, targetScale));
+    const sheetOpen = sheet && sheet.classList.contains('open');
+    const centerY = sheetOpen ? (topPad + (vh - topPad) * 0.34) : (topPad + (vh - topPad) * 0.50);
+    const tx = vw / 2 - wx * s;
+    const ty = centerY - wy * s;
+    if (instant) {
+      view.x = tx; view.y = ty; view.scale = s;
+      applyTransform(true);
+    } else {
+      animateTo(tx, ty, s);
+    }
+  }
+
+  function focusCore(instant = false) {
+    updateZoomLimits();
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(0.66, Math.min(vw / (1450 * SCALE_LAYOUT), (vh - topPad) / (1120 * SCALE_LAYOUT))));
+    focusPoint(1550 * SCALE_LAYOUT + OFFSET_X, 1490 * SCALE_LAYOUT + OFFSET_Y, s, instant);
+  }
+
+  function focusRiver() {
+    updateZoomLimits();
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(0.72, Math.min(vw / (1040 * SCALE_LAYOUT), (vh - topPad) / (1080 * SCALE_LAYOUT))));
+    focusPoint(870 * SCALE_LAYOUT + OFFSET_X, 1690 * SCALE_LAYOUT + OFFSET_Y, s, false);
+  }
+
+  function fitAll(instant = false) {
+    updateZoomLimits();
+    const s = view.minScale;
+    const c = clampView(0, 0, s);
+    if (instant) {
+      view.x = c.x; view.y = c.y; view.scale = c.scale;
+      applyTransform(true);
+    } else {
+      animateTo(c.x, c.y, c.scale);
+    }
+  }
+
+  function zoomAt(clientX, clientY, factor) {
+    const rect = viewport.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const newScale = Math.max(view.minScale, Math.min(view.maxScale, view.scale * factor));
+    const ratio = newScale / view.scale;
+    view.x = px - (px - view.x) * ratio;
+    view.y = py - (py - view.y) * ratio;
+    view.scale = newScale;
+    applyTransform(true);
+  }
+
+  let isDragging = false, hasMoved = false;
+  let lastX = 0, lastY = 0, downX = 0, downY = 0;
+
+  viewport.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (animFrame) cancelAnimationFrame(animFrame);
+    isDragging = true; hasMoved = false;
+    lastX = downX = e.clientX;
+    lastY = downY = e.clientY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) hasMoved = true;
+    view.x += e.clientX - lastX;
+    view.y += e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    applyTransform(true);
+  });
+
+  window.addEventListener('mouseup', () => { isDragging = false; });
+
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (animFrame) cancelAnimationFrame(animFrame);
+    zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.14 : 0.88);
+  }, { passive: false });
+
+  let pinchDist = 0, pinchMidX = 0, pinchMidY = 0, lastTapTime = 0;
+
+  viewport.addEventListener('touchstart', (e) => {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    if (e.touches.length === 1) {
+      isDragging = true; hasMoved = false;
+      lastX = downX = e.touches[0].clientX;
+      lastY = downY = e.touches[0].clientY;
+      const now = Date.now();
+      if (now - lastTapTime < 280 && !e.target.closest('.station-group')) {
+        zoomAt(lastX, lastY, 1.55);
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+      }
+    } else if (e.touches.length === 2) {
+      isDragging = false; hasMoved = true;
+      const t1 = e.touches[0], t2 = e.touches[1];
+      pinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      pinchMidX = (t1.clientX + t2.clientX) / 2;
+      pinchMidY = (t1.clientY + t2.clientY) / 2;
+    }
+  }, { passive: true });
+
+  viewport.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && isDragging) {
+      e.preventDefault();
+      const t = e.touches[0];
+      if (Math.hypot(t.clientX - downX, t.clientY - downY) > 8) hasMoved = true;
+      view.x += t.clientX - lastX;
+      view.y += t.clientY - lastY;
+      lastX = t.clientX; lastY = t.clientY;
+      applyTransform(true);
+    } else if (e.touches.length === 2) {
+      e.preventDefault();
+      const t1 = e.touches[0], t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+      if (pinchDist > 0) {
+        view.x += (midX - pinchMidX);
+        view.y += (midY - pinchMidY);
+        zoomAt(midX, midY, dist / pinchDist);
+      }
+      pinchDist = dist; pinchMidX = midX; pinchMidY = midY;
+    }
+  }, { passive: false });
+
+  viewport.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) pinchDist = 0;
+    if (e.touches.length === 0) isDragging = false;
+  });
+
+  viewport.addEventListener('click', () => {
+    if (hasMoved) return;
+    closeSheet();
+    closeLegend();
+  });
+
+  window.addEventListener('resize', () => {
+    updateZoomLimits();
+    applyTransform(true);
+  });
+
+  /* =========================================================
+     6. 資訊卡（顯示中文主名 + 官方英文對照）、圖層開關與搜尋
+     ========================================================= */
+  const sheetBadges    = document.getElementById('sheetBadges');
+  const sheetTitle     = document.getElementById('sheetTitle');
+  const sheetSub       = document.getElementById('sheetSub');
+  const sheetTags      = document.getElementById('sheetTags');
+  const transferBox    = document.getElementById('transferBox');
+  const transferList   = document.getElementById('transferList');
+  const transferNote   = document.getElementById('transferNote');
+  const layerHighlight = document.getElementById('layer-highlight');
+
+  const FLAG_META = {
+    orange: { label: '⛴️ 橘旗船（每日）', cls: 'flag-orange' },
+    blue:   { label: '⛴️ 藍旗觀光船（每日）', cls: 'flag-blue' },
+    yellow: { label: '⛴️ 黃旗快船（平日）', cls: 'flag-yellow' },
+    green:  { label: '⛴️ 綠黃旗快船（平日）', cls: 'flag-green' }
+  };
+
+  function selectNode(id, shouldFocus = true) {
+    const st = nodesMap.get(id);
+    if (!st) return;
+
+    if (st.group !== 'rapid' && !visibleGroups[st.group]) {
+      toggleGroup(st.group, true);
+    }
+
+    layerHighlight.innerHTML = '';
+    el('circle', { cx: st.x, cy: st.y, r: 28, class: 'selected-ring' }, layerHighlight);
+
+    sheetBadges.innerHTML = '';
+    st.lines.forEach((lid, idx) => {
+      const cfg = LINES[lid];
+      let badgeCode = (idx === 1 && st.altCodes[0]) ? st.altCodes[0] : st.code;
+      if (badgeCode === 'RAIL') badgeCode = '';
+      const b = document.createElement('span');
+      b.className = 'code-badge';
+      b.style.background = cfg.color;
+      b.textContent = badgeCode ? `${cfg.sys} ${badgeCode} · ${cfg.zh}` : `${cfg.sys} · ${cfg.zh}`;
+      sheetBadges.appendChild(b);
+    });
+
+    sheetTitle.textContent = st.zh;
+    sheetSub.textContent = st.subText || `${st.en} · ${st.lines.map(lid => `${LINES[lid].sys} ${LINES[lid].name}`).join(' / ')}`;
+
+    sheetTags.innerHTML = '';
+    if (st.lines.length > 1) {
+      const t = document.createElement('span');
+      t.className = 'meta-tag';
+      t.textContent = '🔄 同站共構轉乘';
+      sheetTags.appendChild(t);
+    }
+    st.flags.forEach(f => {
+      const m = FLAG_META[f];
+      if (!m) return;
+      const t = document.createElement('span');
+      t.className = `meta-tag ${m.cls}`;
+      t.textContent = m.label;
+      sheetTags.appendChild(t);
+    });
+    st.tags.forEach(tagText => {
+      const t = document.createElement('span');
+      t.className = 'meta-tag';
+      t.textContent = tagText;
+      sheetTags.appendChild(t);
+    });
+
+    transferList.innerHTML = '';
+    if (st.transfers.length > 0) {
+      transferBox.style.display = 'block';
+      const notes = new Set();
+      st.transfers.forEach(tr => {
+        const target = nodesMap.get(tr.target);
+        if (!target) return;
+        notes.add(tr.note);
+        const cfg = LINES[target.lines[0]];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'transfer-btn';
+        const shortCode = (target.code && target.code !== 'RAIL') ? `${cfg.sys} ${target.code}` : cfg.sys;
+        btn.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${shortCode}</span><span>${target.zh}</span>`;
+        btn.addEventListener('click', () => selectNode(target.id, true));
+        transferList.appendChild(btn);
+      });
+      transferNote.textContent = [...notes].join('；');
+    } else {
+      transferBox.style.display = 'none';
+    }
+
+    sheet.classList.add('open');
+    controls.classList.add('hidden-by-sheet');
+    if (shouldFocus) focusPoint(st.x, st.y, Math.max(view.scale, 0.56));
+  }
+
+  function closeSheet() {
+    sheet.classList.remove('open');
+    controls.classList.remove('hidden-by-sheet');
+    layerHighlight.innerHTML = '';
+    applyTransform(true);
+  }
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+
+  // 圖層開關（BRT / SRT 國鐵 / 河運碼頭）
+  const visibleGroups = { rapid: true, brt: true, srt_rail: true, boat: true };
+
+  function syncLayerVisibility() {
+    document.querySelectorAll('[data-group]').forEach(node => {
+      const grp = node.getAttribute('data-group');
+      node.classList.toggle('layer-hidden', !visibleGroups[grp]);
+    });
+    document.querySelectorAll('[data-groups]').forEach(node => {
+      const grps = node.getAttribute('data-groups').split(',');
+      const hide = grps.some(g => !visibleGroups[g]);
+      node.classList.toggle('layer-hidden', hide);
+    });
+    document.querySelectorAll('.layer-toggle').forEach(btn => {
+      btn.classList.toggle('on', !!visibleGroups[btn.dataset.layer]);
+    });
+  }
+
+  function toggleGroup(groupName, forceState = null) {
+    visibleGroups[groupName] = forceState !== null ? forceState : !visibleGroups[groupName];
+    syncLayerVisibility();
+  }
+
+  document.querySelectorAll('.layer-toggle').forEach(btn => {
+    btn.addEventListener('click', () => toggleGroup(btn.dataset.layer));
+  });
+
+  // 路線篩選抽屜（含 sticky 置頂關閉鍵同步解除按鈕 active 狀態）
+  const legendToggle = document.getElementById('legendToggle');
+  const legendPanel  = document.getElementById('legendPanel');
+  const legendClose  = document.getElementById('legendClose');
+  const legendList   = document.getElementById('legendList');
+  const filterCountBadge = document.getElementById('filterCountBadge');
+  const legendFilterHint = document.getElementById('legendFilterHint');
+  const activeLineFilters = new Set();
+
+  function closeLegend() {
+    legendPanel.classList.remove('open');
+    legendToggle.classList.remove('active');
+  }
+
+  function syncLineFilters() {
+    const count = activeLineFilters.size;
+    const hasFilter = count > 0;
+
+    if (filterCountBadge) {
+      filterCountBadge.textContent = hasFilter ? `已選 ${count} 條` : '';
+      filterCountBadge.classList.toggle('visible', hasFilter);
+    }
+    if (legendFilterHint) {
+      legendFilterHint.textContent = hasFilter ? `已選 ${count} 條` : '';
+      legendFilterHint.style.display = hasFilter ? 'inline-block' : 'none';
+    }
+
+    document.querySelectorAll('.legend-chip').forEach(ch => {
+      ch.classList.toggle('active', activeLineFilters.has(ch.dataset.line));
+    });
+    document.querySelectorAll('.route-line, .rail-ties, .outbound-arrow').forEach(p => {
+      p.classList.toggle('dimmed', hasFilter && !activeLineFilters.has(p.dataset.line));
+    });
+    document.querySelectorAll('.station-group, .leader-line').forEach(g => {
+      const ls = g.dataset.lines.split(',');
+      g.classList.toggle('dimmed', hasFilter && !ls.some(l => activeLineFilters.has(l)));
+    });
+    document.querySelectorAll('.transfer-capsule, .transfer-walk').forEach(c => {
+      const ls = c.dataset.lines.split(',');
+      c.classList.toggle('dimmed', hasFilter && !ls.some(l => activeLineFilters.has(l)));
+    });
+  }
+
+  function applyLineFilter(lineId) {
+    if (!lineId) {
+      activeLineFilters.clear();
+      syncLineFilters();
+      return;
+    }
+    if (activeLineFilters.has(lineId)) {
+      activeLineFilters.delete(lineId);
+    } else {
+      activeLineFilters.add(lineId);
+      const grp = LINES[lineId].group;
+      if (!visibleGroups[grp]) toggleGroup(grp, true);
+    }
+    syncLineFilters();
+  }
+
+  Object.values(LINES).forEach(cfg => {
+    const chip = document.createElement('div');
+    chip.className = 'legend-chip';
+    chip.dataset.line = cfg.id;
+    const swatchStyle = cfg.style === 'dashed' || cfg.style === 'river'
+      ? `background: repeating-linear-gradient(90deg, ${cfg.color} 0 6px, transparent 6px 10px);`
+      : cfg.style === 'rail'
+      ? `background: repeating-linear-gradient(90deg, ${cfg.color} 0 5px, #FFFFFF 5px 8px); border: 1.5px solid ${cfg.color};`
+      : `background: ${cfg.color};`;
+    chip.innerHTML = `<span class="sys-tag" style="background:${cfg.color}">${cfg.sys}</span><span class="line-swatch" style="${swatchStyle}"></span><span>${cfg.zh} · ${cfg.name}</span><span class="chip-check" aria-hidden="true">✓</span>`;
+    chip.addEventListener('click', () => applyLineFilter(cfg.id));
+    legendList.appendChild(chip);
+  });
+
+  legendToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = legendPanel.classList.toggle('open');
+    legendToggle.classList.toggle('active', isOpen);
+  });
+
+  legendClose.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeLegend();
+  });
+
+  document.getElementById('legendReset').addEventListener('click', () => {
+    applyLineFilter(null);
+  });
+
+  // 即時搜尋（同時支援中文、官方英文、站號）
+  const searchInput   = document.getElementById('searchInput');
+  const searchClear   = document.getElementById('searchClear');
+  const searchResults = document.getElementById('searchResults');
+
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    searchClear.classList.toggle('visible', q.length > 0);
+    if (!q) { searchResults.classList.remove('open'); return; }
+
+    const matches = [];
+    nodesMap.forEach(st => {
+      const cfg = LINES[st.lines[0]];
+      const hay = `${st.code} ${st.altCodes.join(' ')} ${st.zh} ${st.en} ${cfg.sys} ${cfg.zh}`.toLowerCase();
+      if (hay.includes(q)) matches.push(st);
+    });
+
+    searchResults.innerHTML = '';
+    if (matches.length === 0) {
+      searchResults.innerHTML = `<div class="search-item" style="color:#65829A;cursor:default;">找不到符合的車站或碼頭</div>`;
+    } else {
+      matches.slice(0, 14).forEach(st => {
+        const cfg = LINES[st.lines[0]];
+        const div = document.createElement('div');
+        div.className = 'search-item';
+        const displayCode = (st.code && st.code !== 'RAIL')
+          ? (st.altCodes.length ? `${st.code}/${st.altCodes[0]}` : st.code)
+          : cfg.sys;
+        div.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${displayCode}</span><span>${st.zh}</span><span class="search-en">${st.en}</span>`;
+        div.addEventListener('click', () => {
+          searchResults.classList.remove('open');
+          searchInput.blur();
+          if (activeLineFilters.size > 0 && !st.lines.some(l => activeLineFilters.has(l))) applyLineFilter(null);
+          selectNode(st.id, true);
+        });
+        searchResults.appendChild(div);
+      });
+    }
+    searchResults.classList.add('open');
+  });
+
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    searchClear.classList.remove('visible');
+    searchResults.classList.remove('open');
+    searchInput.focus();
+  });
+
+  // 右下角控制
+  document.getElementById('btnCore').addEventListener('click', () => focusCore(false));
+  document.getElementById('btnRiver').addEventListener('click', focusRiver);
+  document.getElementById('btnFit').addEventListener('click', () => fitAll(false));
+  document.getElementById('btnZoomIn').addEventListener('click', () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.3);
+  });
+  document.getElementById('btnZoomOut').addEventListener('click', () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.77);
+  });
+
+  /* =========================================================
+     7. 初始化與字體載入後再次校準防碰撞
+     ========================================================= */
+  buildNetwork();
+  expandLayoutForBilingual();
+  bindTransfers();
+  renderMap();
+  resolveLabelCollisions();
+  syncLayerVisibility();
+  focusCore(true);
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      resolveLabelCollisions();
+      syncLayerVisibility();
+      if (activeLineFilters.size > 0) syncLineFilters();
+      applyTransform(true);
+    });
+  }
+})();
+</script>
+</body>
+</html>
