@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>大阪互動式地鐵・JR環狀線・關西機場極簡拓樸圖（2027 iframe 精簡嵌入版）</title>
+<style>
+  :root {
+    --bg-mat: #D6ECF8;
+    --bg-paper: #EDF9FF;
+    --surface: rgba(255, 255, 255, 0.94);
+    --surface-solid: #FFFFFF;
+    --ink: #14283A;
+    --ink-muted: #4B6982;
+    --border: #B8DEF2;
+    --accent: #0E74B8;
+    --river-bank: #FFFFFF;
+    --river-water: #9FD9F8;
+    --shadow: 0 4px 16px rgba(20, 40, 58, 0.12);
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg-mat);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Inter", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ===== 精簡頂部控制列（專為 60–62vh iframe 顯示框設計） ===== */
+  .topbar {
+    position: fixed;
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .topbar > * { pointer-events: auto; }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 315px;
+  }
+
+  .search-input {
+    width: 100%;
+    height: 32px;
+    padding: 5px 28px 5px 12px;
+    font-size: 12px;
+    color: var(--ink);
+    background: var(--surface);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow);
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .search-input::placeholder { color: #7593AB; }
+  .search-input:focus { border-color: var(--accent); }
+
+  .search-clear {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background: #CFEAF8;
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .search-clear.visible { display: flex; }
+
+  .search-results {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    right: 0;
+    max-height: min(230px, calc(100vh - 54px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    display: none;
+    z-index: 45;
+  }
+  .search-results.open { display: block; }
+
+  .search-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 10px;
+    cursor: pointer;
+    border-bottom: 1px solid #E8F5FD;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .search-item:last-child { border-bottom: none; }
+  .search-item:hover, .search-item:active { background: #EAF7FF; }
+
+  .search-en {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    margin-left: auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 115px;
+  }
+
+  .code-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5px 6px;
+    border-radius: 5px;
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    height: 32px;
+    padding: 0 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .icon-btn.active {
+    background: var(--ink);
+    color: #FCFEFF;
+    border-color: var(--ink);
+  }
+
+  /* ===== 路線篩選彈窗（含固定置頂 sticky 標題列與關閉鈕） ===== */
+  .legend-panel {
+    position: fixed;
+    top: 44px;
+    right: 8px;
+    width: min(296px, calc(100vw - 16px));
+    max-height: calc(100vh - 54px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 12px 12px;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    z-index: 35;
+    display: none;
+  }
+  .legend-panel.open { display: block; }
+
+  .legend-sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 -12px 8px;
+    padding: 9px 12px 8px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid #DCEDF8;
+  }
+
+  .legend-sticky-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+
+  .legend-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #D7EFFC;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .legend-close:hover { background: #C2E5FA; }
+
+  .legend-section-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 4px 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+
+  .legend-reset {
+    border: none;
+    background: none;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+
+  .layer-toggles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .layer-toggle {
+    padding: 5px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #FFFFFF;
+    color: var(--ink-muted);
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+  }
+  .layer-toggle.on {
+    background: #CBEBFF;
+    border-color: var(--accent);
+    color: #0E4D7A;
+  }
+
+  .legend-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .legend-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 8px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: rgba(255,255,255,0.84);
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 700;
+    transition: all 0.15s ease;
+  }
+  .legend-chip:hover { background: #E7F6FF; }
+  .legend-chip.active {
+    border-color: var(--ink);
+    background: #FFFFFF;
+    font-weight: 800;
+  }
+
+  .sys-tag {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1.5px 5px;
+    border-radius: 4px;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    min-width: 38px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  .line-swatch {
+    width: 18px;
+    height: 5px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .disclaimer {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    font-size: 10px;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+  .disclaimer-credit {
+    margin-top: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+
+  /* ===== 精簡右下角控制按鈕（＋／－在上，三個快捷視角在最右下方） ===== */
+  .controls {
+    position: fixed;
+    right: 8px;
+    bottom: 8px;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .controls.hidden-by-sheet {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+  }
+
+  .zoom-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .ctrl-btn {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s ease;
+  }
+  .ctrl-btn.at-limit {
+    opacity: 0.38;
+  }
+
+  .view-pills {
+    display: flex;
+    gap: 5px;
+  }
+  .view-pills .icon-btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  /* ===== SVG 畫布（外圍陪襯霧藍底 #D6ECF8 ＋ 內含 #EDF9FF 圓角海報邊框） ===== */
+  #viewport {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    background-color: var(--bg-mat);
+  }
+  #viewport:active { cursor: grabbing; }
+
+  #map-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* 圓角雙層海報邊框 */
+  .poster-bg {
+    fill: var(--bg-paper);
+    stroke: #7EBBE0;
+    stroke-width: 16;
+  }
+  .poster-inner-border {
+    fill: none;
+    stroke: #C2E4F7;
+    stroke-width: 4.5;
+    pointer-events: none;
+  }
+
+  /* 水體樣式 */
+  .river-bank-path {
+    fill: none;
+    stroke: var(--river-bank);
+    stroke-width: 148;
+    stroke-linecap: round;
+  }
+  .river-water-path {
+    fill: none;
+    stroke: var(--river-water);
+    stroke-width: 120;
+    stroke-linecap: round;
+  }
+  .stream-bank-path {
+    fill: none;
+    stroke: var(--river-bank);
+    stroke-width: 82;
+    stroke-linecap: round;
+  }
+  .stream-water-path {
+    fill: none;
+    stroke: var(--river-water);
+    stroke-width: 60;
+    stroke-linecap: round;
+  }
+  .coast-fill {
+    fill: #BCE5FA;
+    stroke: #FFFFFF;
+    stroke-width: 18;
+    stroke-linejoin: round;
+  }
+  .river-label {
+    font-size: 36px;
+    font-weight: 800;
+    fill: #2B7CB3;
+    letter-spacing: 0.22em;
+    pointer-events: none;
+  }
+  .sea-label {
+    font-size: 40px;
+    font-weight: 800;
+    fill: #2B7CB3;
+    letter-spacing: 0.24em;
+    pointer-events: none;
+  }
+
+  /* 軌道線條 */
+  .route-line {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: opacity 0.2s ease;
+  }
+  .lrt-ties {
+    fill: none;
+    stroke: #FFFFFF;
+    stroke-width: 6.2;
+    stroke-dasharray: 14 14;
+    stroke-linecap: butt;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .express-dash {
+    stroke-dasharray: 34 16;
+  }
+  .transfer-capsule {
+    fill: #FFFFFF;
+    stroke: #1E3245;
+    stroke-width: 4.8;
+    transition: opacity 0.2s ease;
+  }
+  .transfer-walk {
+    fill: none;
+    stroke: #567690;
+    stroke-width: 5.2;
+    stroke-dasharray: 10 10;
+    transition: opacity 0.2s ease;
+  }
+
+  .dimmed { opacity: 0.14 !important; }
+  .layer-hidden { display: none !important; }
+
+  .leader-line {
+    fill: none;
+    stroke: #5B7992;
+    stroke-width: 2.2;
+    stroke-dasharray: 4 4;
+    pointer-events: none;
+    opacity: 0.8;
+    transition: opacity 0.2s ease;
+  }
+
+  .station-group { cursor: pointer; transition: opacity 0.2s ease; }
+
+  /* 中英雙語放大常駐顯示（固定明亮淺藍 #EDF9FF 描邊光暈） */
+  .station-label {
+    font-size: 36.0px;
+    font-weight: 700;
+    fill: #132535;
+    paint-order: stroke;
+    stroke: #EDF9FF;
+    stroke-width: 10.5px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .station-code-mini {
+    font-size: 27.0px;
+    font-weight: 800;
+    fill: #2B5270;
+    pointer-events: none;
+  }
+  .station-en-label {
+    font-size: 30.8px;
+    font-weight: 600;
+    fill: #2F506B;
+    paint-order: stroke;
+    stroke: #EDF9FF;
+    stroke-width: 8.8px;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .station-group.is-major .station-label {
+    font-size: 41.2px;
+    font-weight: 800;
+    fill: #0A1826;
+    stroke-width: 11.5px;
+  }
+  .station-group.is-major .station-code-mini {
+    font-size: 28.5px;
+  }
+  .station-group.is-major .station-en-label {
+    font-size: 33.8px;
+    font-weight: 700;
+    fill: #1C3B56;
+    stroke-width: 9.6px;
+  }
+  .station-group.is-lrt .station-label {
+    font-size: 31.5px;
+    font-weight: 700;
+    fill: #2C4159;
+    stroke-width: 8.8px;
+  }
+  .station-group.is-lrt .station-code-mini {
+    font-size: 23.5px;
+    fill: #4B6A88;
+  }
+  .station-group.is-lrt .station-en-label {
+    font-size: 26.8px;
+    font-weight: 600;
+    fill: #47627D;
+    stroke-width: 7.4px;
+  }
+
+  .map-disclaimer-box {
+    fill: rgba(255, 255, 255, 0.92);
+    stroke: #B2DAF0;
+    stroke-width: 3.5;
+  }
+  .map-disclaimer-text {
+    font-size: 42px;
+    font-weight: 700;
+    fill: #3A5A74;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+  }
+  .map-credit-text {
+    font-size: 34px;
+    font-weight: 700;
+    fill: #4A6E8C;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+  }
+
+  .selected-ring {
+    fill: none;
+    stroke: #162B3D;
+    stroke-width: 5.5;
+    stroke-dasharray: 9 6;
+    animation: spinRing 9s linear infinite;
+  }
+  @keyframes spinRing {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: 100; }
+  }
+
+  /* ===== 精簡底部車站資訊卡 ===== */
+  .sheet {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-width: 460px;
+    max-height: 48%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 auto;
+    padding: 11px 13px 12px;
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 10px 28px rgba(20, 40, 58, 0.18);
+    z-index: 40;
+    transform: translateY(135%);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sheet.open { transform: translateY(0); }
+
+  .sheet-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .sheet-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .sheet-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+
+  .sheet-sub {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .sheet-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #D7EFFC;
+    color: var(--ink-muted);
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .sheet-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
+  }
+
+  .meta-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2.5px 8px;
+    border-radius: 999px;
+    background: #E5F5FF;
+    color: #1F4766;
+  }
+
+  .transfer-box {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .transfer-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-bottom: 6px;
+  }
+
+  .transfer-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .transfer-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4.5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #ECF8FF;
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .transfer-btn:hover { background: #D7F0FF; }
+
+  .transfer-note {
+    font-size: 10px;
+    color: var(--ink-muted);
+    margin-top: 5px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+  <!-- 精簡頂部控制列 -->
+  <header class="topbar">
+    <div class="search-wrap">
+      <input id="searchInput" class="search-input" type="text" placeholder="搜尋中文、英文或站號（如 梅田、難波、環球城、夢洲、M16）" autocomplete="off" />
+      <button id="searchClear" class="search-clear" aria-label="清除">×</button>
+      <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <button id="legendToggle" class="icon-btn" type="button">路線篩選</button>
+  </header>
+
+  <!-- 圖層開關與路線篩選面板（含 sticky 固定置頂標題列與關閉鍵） -->
+  <aside id="legendPanel" class="legend-panel" aria-label="圖層與路線篩選">
+    <div class="legend-sticky-head">
+      <span class="legend-sticky-title">圖層與路線篩選</span>
+      <button id="legendClose" class="legend-close" type="button" aria-label="關閉路線篩選">×</button>
+    </div>
+
+    <div class="legend-section-title">
+      <span>圖層快速開關</span>
+    </div>
+    <div class="layer-toggles">
+      <button class="layer-toggle on" data-layer="metro" type="button">大阪地鐵 8 線</button>
+      <button class="layer-toggle on" data-layer="rail" type="button">JR・南海機場</button>
+      <button class="layer-toggle on" data-layer="lrt" type="button">南港輕軌</button>
+    </div>
+
+    <div class="legend-section-title">
+      <span>13 條營運路線（點擊單線高亮）</span>
+      <button id="legendReset" class="legend-reset" type="button">顯示全部</button>
+    </div>
+    <div id="legendList" class="legend-list"></div>
+
+    <div class="disclaimer">
+      <div>本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。</div>
+      <div class="disclaimer-credit">Illustrated by Lynn Tu, 2027</div>
+    </div>
+  </aside>
+
+  <!-- SVG 互動畫布 -->
+  <main id="viewport">
+    <svg id="map-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="poster-shadow" x="-3%" y="-3%" width="106%" height="106%">
+          <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#14324A" flood-opacity="0.14" />
+        </filter>
+        <clipPath id="poster-clip">
+          <rect id="poster-clip-rect" x="0" y="0" width="8000" height="6000" rx="84" ry="84" />
+        </clipPath>
+      </defs>
+      <g id="world">
+        <g id="layer-frame">
+          <rect id="poster-bg" class="poster-bg" x="0" y="0" width="8000" height="6000" rx="84" ry="84" filter="url(#poster-shadow)" />
+        </g>
+        <g id="layer-water" clip-path="url(#poster-clip)"></g>
+        <g id="layer-lrt-lines"></g>
+        <g id="layer-lines"></g>
+        <g id="layer-transfers"></g>
+        <g id="layer-leaders"></g>
+        <g id="layer-lrt-stops"></g>
+        <g id="layer-stations"></g>
+        <g id="layer-labels-extra"></g>
+        <g id="layer-frame-overlay">
+          <rect id="poster-inner-border" class="poster-inner-border" x="28" y="28" width="7944" height="5944" rx="60" ry="60" />
+        </g>
+        <g id="layer-highlight"></g>
+      </g>
+    </svg>
+  </main>
+
+  <!-- 精簡右下角控制按鈕（＋／－在上，三個快捷視角置於最右下方） -->
+  <div id="controls" class="controls">
+    <div class="zoom-stack">
+      <button id="btnZoomIn" class="ctrl-btn" type="button" aria-label="放大">＋</button>
+      <button id="btnZoomOut" class="ctrl-btn" type="button" aria-label="縮小">－</button>
+    </div>
+    <div class="view-pills">
+      <button id="btnCore" class="icon-btn" type="button">梅田・難波</button>
+      <button id="btnBay" class="icon-btn" type="button">灣岸・關空</button>
+      <button id="btnFit" class="icon-btn" type="button">全覽</button>
+    </div>
+  </div>
+
+  <!-- 精簡底部車站資訊卡 -->
+  <section id="sheet" class="sheet" aria-live="polite">
+    <div class="sheet-top">
+      <div>
+        <div id="sheetBadges" class="sheet-badges"></div>
+        <h2 id="sheetTitle" class="sheet-title"></h2>
+        <p id="sheetSub" class="sheet-sub"></p>
+      </div>
+      <button id="sheetClose" class="sheet-close" type="button" aria-label="關閉">×</button>
+    </div>
+    <div id="sheetTags" class="sheet-tags"></div>
+    <div id="transferBox" class="transfer-box" style="display:none;">
+      <div class="transfer-label">轉乘路線或步行連通車站</div>
+      <div id="transferList" class="transfer-list"></div>
+      <div id="transferNote" class="transfer-note"></div>
+    </div>
+  </section>
+
+<script>
+(() => {
+  const LINES = {"m":{"id":"m","group":"metro","sys":"M","zh":"御堂筋線","name":"Midosuji Line","color":"#E5171F","width":26.0},"t":{"id":"t","group":"metro","sys":"T","zh":"谷町線","name":"Tanimachi Line","color":"#522886","width":24.5},"y":{"id":"y","group":"metro","sys":"Y","zh":"四橋線","name":"Yotsubashi Line","color":"#0078BA","width":24.5},"c":{"id":"c","group":"metro","sys":"C","zh":"中央線 (往夢洲)","name":"Chuo Line (to Yumeshima)","color":"#019A66","width":25.0},"s":{"id":"s","group":"metro","sys":"S","zh":"千日前線","name":"Sennichimae Line","color":"#E44D93","width":24.0},"k":{"id":"k","group":"metro","sys":"K","zh":"堺筋線","name":"Sakaisuji Line","color":"#814721","width":24.0},"n":{"id":"n","group":"metro","sys":"N","zh":"長堀鶴見綠地線","name":"Nagahori Tsurumi-ryokuchi","color":"#8CB828","width":23.0},"i":{"id":"i","group":"metro","sys":"I","zh":"今里筋線","name":"Imazatosuji Line","color":"#EE7B1A","width":22.5},"p":{"id":"p","group":"lrt","sys":"P","zh":"南港港城線 (輕軌)","name":"Nanko Port Town (New Tram)","color":"#00A0DE","width":16.0,"style":"lrt"},"jro":{"id":"jro","group":"rail","sys":"JR-O","zh":"JR 大阪環狀線","name":"JR Osaka Loop Line","color":"#D82E2F","width":23.0},"jrp":{"id":"jrp","group":"rail","sys":"JR-P","zh":"JR 夢咲線 (USJ)","name":"JR Yumesaki Line (USJ)","color":"#0072BC","width":22.5},"nk":{"id":"nk","group":"rail","sys":"NK","zh":"南海機場快線","name":"Nankai Airport Express","color":"#004C97","width":22.5,"style":"dash"},"jrs":{"id":"jrs","group":"rail","sys":"HARUKA","zh":"JR HARUKA 關空特急","name":"JR Haruka Airport Express","color":"#2B8FD6","width":21.0,"style":"dash"}};
+  const DRAW_ORDER_MAIN = ["jrs", "nk", "jrp", "jro", "i", "n", "k", "s", "c", "y", "t", "m"];
+  const DRAW_ORDER_LRT  = ["p"];
+  const LINE_SHIFTS     = {"jrs": [12, 0], "nk": [-10, 0], "y": [0, 0]};
+
+  const SCALE_LAYOUT = 1.80;
+  const OFFSET_X = 340;
+  const OFFSET_Y = 230;
+  const MAP_W = Math.round(4050 * SCALE_LAYOUT) + OFFSET_X * 2;
+  const MAP_H = Math.round(3200 * SCALE_LAYOUT) + OFFSET_Y * 2;
+
+  const RAW_STATIONS    = [{"id":"M06","codes":["M06"],"zh":"箕面萱野","en":"Minoh-Kayano","lines":["m"],"group":"metro","x":1950,"y":120,"dir":"r","major":true,"shape":"circle","tags":["🌲 2024 通車北大阪急行新終點"]},{"id":"M07","codes":["M07"],"zh":"箕面船場阪大前","en":"Minoh-semba handai-mae","lines":["m"],"group":"metro","x":1950,"y":217,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"M08","codes":["M08"],"zh":"千里中央","en":"Senri-Chuo","lines":["m"],"group":"metro","x":1950,"y":314,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"M09","codes":["M09"],"zh":"桃山台","en":"Momoyamadai","lines":["m"],"group":"metro","x":1950,"y":412,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"M10","codes":["M10"],"zh":"綠地公園","en":"Ryokuchi-koen","lines":["m"],"group":"metro","x":1950,"y":509,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"M11","codes":["M11"],"zh":"江坂","en":"Esaka","lines":["m"],"group":"metro","x":1950,"y":606,"dir":"l","major":true,"shape":"circle","tags":[]},{"id":"M12","codes":["M12"],"zh":"東三國","en":"Higashi-Mikuni","lines":["m"],"group":"metro","x":1950,"y":703,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"SHINOSAKA","codes":["M13","JR-S"],"zh":"新大阪","en":"Shin-Osaka","lines":["m","jrs"],"group":"metro","x":1950,"y":801,"dir":"r","major":true,"shape":"circle","tags":["🚄 東海道・山陽新幹線總站"]},{"id":"M14","codes":["M14"],"zh":"西中島南方","en":"Nishinakajima-Minamigata","lines":["m"],"group":"metro","x":1950,"y":898,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"M15","codes":["M15"],"zh":"中津","en":"Nakatsu","lines":["m"],"group":"metro","x":1950,"y":995,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"UMEDA","codes":["M16"],"zh":"梅田","en":"Umeda","lines":["m"],"group":"metro","x":1950,"y":1140,"dir":"tl","major":true,"shape":"circle","tags":["🛍️ 梅田藍天大廈 · 阪急／阪神百貨 · 連通JR大阪站"]},{"id":"YODOYABASHI","codes":["M17"],"zh":"淀屋橋","en":"Yodoyabashi","lines":["m"],"group":"metro","x":1950,"y":1345,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"HOMMACHI","codes":["M18","Y13","C16"],"zh":"本町","en":"Hommachi","lines":["m","y","c"],"group":"metro","x":1950,"y":1525,"dir":"tl","major":true,"shape":"circle","tags":[]},{"id":"SHINSAIBASHI","codes":["M19","N15"],"zh":"心齋橋","en":"Shinsaibashi","lines":["m","n"],"group":"metro","x":1950,"y":1740,"dir":"tl","major":true,"shape":"circle","tags":["🛍️ 心齋橋筋商店街 · 美國村"]},{"id":"NAMBA","codes":["M20","Y15","S16","NK01"],"zh":"難波","en":"Namba","lines":["m","y","s","nk"],"group":"metro","x":1950,"y":1940,"dir":"bl","major":true,"shape":"circle","tags":["🦀 道頓堀固力果跑跑人 · 南海機場快線起點"]},{"id":"DAIKOKUCHO","codes":["M21","Y16"],"zh":"大國町","en":"Daikokucho","lines":["m","y"],"group":"metro","x":1950,"y":2125,"dir":"l","major":true,"shape":"circle","tags":[]},{"id":"DOBUTSUEN","codes":["M22","K19"],"zh":"動物園前","en":"Dobutsuen-mae","lines":["m","k"],"group":"metro","x":2130,"y":2245,"dir":"b","major":true,"shape":"circle","tags":["🗼 通天閣 · 新世界商圈"]},{"id":"TENNOJI","codes":["M23","T27","JR-O01","JR-S"],"zh":"天王寺","en":"Tennoji","lines":["m","t","jro","jrs"],"group":"metro","x":2390,"y":2245,"dir":"br","major":true,"shape":"circle","tags":["🏙️ 阿倍野 HARUKAS 300 展望台"]},{"id":"M24","codes":["M24"],"zh":"昭和町","en":"Showacho","lines":["m"],"group":"metro","x":2390,"y":2410,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"M25","codes":["M25"],"zh":"西田邊","en":"Nishitanabe","lines":["m"],"group":"metro","x":2390,"y":2517,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"M26","codes":["M26"],"zh":"長居","en":"Nagai","lines":["m"],"group":"metro","x":2390,"y":2623,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"M27","codes":["M27"],"zh":"我孫子","en":"Abiko","lines":["m"],"group":"metro","x":2390,"y":2730,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"M28","codes":["M28"],"zh":"北花田","en":"Kitahanada","lines":["m"],"group":"metro","x":2390,"y":2837,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"M29","codes":["M29"],"zh":"新金岡","en":"Shinkanaoka","lines":["m"],"group":"metro","x":2390,"y":2943,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"M30","codes":["M30"],"zh":"中百舌鳥","en":"Nakamozu","lines":["m"],"group":"metro","x":2390,"y":3050,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"NISHIUMEDA","codes":["Y11"],"zh":"西梅田","en":"Nishi-Umeda","lines":["y"],"group":"metro","x":1770,"y":1185,"dir":"l","major":true,"shape":"circle","tags":[]},{"id":"Y12","codes":["Y12"],"zh":"肥後橋","en":"Higobashi","lines":["y"],"group":"metro","x":1770,"y":1345,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"YOTSUBASHI","codes":["Y14"],"zh":"四橋","en":"Yotsubashi","lines":["y"],"group":"metro","x":1770,"y":1740,"dir":"l","major":true,"shape":"circle","tags":[]},{"id":"Y17","codes":["Y17"],"zh":"花園町","en":"Hanazonocho","lines":["y"],"group":"metro","x":1825,"y":2265,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"Y18","codes":["Y18"],"zh":"岸里","en":"Kishinosato","lines":["y"],"group":"metro","x":1754,"y":2395,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"Y19","codes":["Y19"],"zh":"玉出","en":"Tamade","lines":["y"],"group":"metro","x":1682,"y":2525,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"Y20","codes":["Y20"],"zh":"北加賀屋","en":"Kitakagaya","lines":["y"],"group":"metro","x":1611,"y":2655,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"SUMINOE","codes":["Y21","P18"],"zh":"住之江公園","en":"Suminoekoen","lines":["y","p"],"group":"metro","x":1540,"y":2785,"dir":"b","major":true,"shape":"circle","tags":[]},{"id":"T11","codes":["T11"],"zh":"大日","en":"Dainichi","lines":["t"],"group":"metro","x":3150,"y":320,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"T12","codes":["T12"],"zh":"守口","en":"Moriguchi","lines":["t"],"group":"metro","x":3062,"y":420,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"T13","codes":["T13","I14"],"zh":"太子橋今市","en":"Taishibashi-Imaichi","lines":["t","i"],"group":"metro","x":2975,"y":520,"dir":"tl","major":true,"shape":"circle","tags":[]},{"id":"T14","codes":["T14"],"zh":"千林大宮","en":"Sembayashi-Omiya","lines":["t"],"group":"metro","x":2888,"y":620,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T15","codes":["T15"],"zh":"關目高殿","en":"Sekime-Takadono","lines":["t"],"group":"metro","x":2800,"y":720,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"T16","codes":["T16"],"zh":"野江內代","en":"Noe-Uchindai","lines":["t"],"group":"metro","x":2712,"y":820,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T17","codes":["T17"],"zh":"都島","en":"Miyakojima","lines":["t"],"group":"metro","x":2625,"y":920,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"TENROKU","codes":["T18","K11"],"zh":"天神橋筋六丁目","en":"Tenjimbashisuji 6-chome","lines":["t","k"],"group":"metro","x":2375,"y":960,"dir":"tl","major":true,"shape":"circle","tags":["🛍️ 天神橋筋商店街 · 大阪今昔館"]},{"id":"T19","codes":["T19"],"zh":"中崎町","en":"Nakazakicho","lines":["t"],"group":"metro","x":2210,"y":1050,"dir":"t","major":false,"shape":"circle","tags":["☕ 中崎町復古文青咖啡區"]},{"id":"HIGASHIUMEDA","codes":["T20"],"zh":"東梅田","en":"Higashi-Umeda","lines":["t"],"group":"metro","x":2085,"y":1140,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"MINAMIMORI","codes":["T21","K13"],"zh":"南森町","en":"Minami-morimachi","lines":["t","k"],"group":"metro","x":2375,"y":1215,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"T22","codes":["T22"],"zh":"天滿橋","en":"Temmabashi","lines":["t"],"group":"metro","x":2530,"y":1345,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"TANI4","codes":["T23","C18"],"zh":"谷町四丁目","en":"Tanimachi 4-chome","lines":["t","c"],"group":"metro","x":2530,"y":1525,"dir":"tr","major":true,"shape":"circle","tags":["🏯 大阪城公園・天守閣西口"]},{"id":"TANI6","codes":["T24","N18"],"zh":"谷町六丁目","en":"Tanimachi 6-chome","lines":["t","n"],"group":"metro","x":2530,"y":1740,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"TANI9","codes":["T25","S18"],"zh":"谷町九丁目","en":"Tanimachi 9-chome","lines":["t","s"],"group":"metro","x":2530,"y":1940,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"T26","codes":["T26"],"zh":"四天王寺前夕陽丘","en":"Shitennoji-mae Yuhigaoka","lines":["t"],"group":"metro","x":2530,"y":2100,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T28","codes":["T28"],"zh":"阿倍野","en":"Abeno","lines":["t"],"group":"metro","x":2565,"y":2365,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T29","codes":["T29"],"zh":"文之里","en":"Fuminosato","lines":["t"],"group":"metro","x":2674,"y":2451,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T30","codes":["T30"],"zh":"田邊","en":"Tanabe","lines":["t"],"group":"metro","x":2784,"y":2536,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T31","codes":["T31"],"zh":"駒川中野","en":"Komagawa-Nakano","lines":["t"],"group":"metro","x":2893,"y":2622,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T32","codes":["T32"],"zh":"平野","en":"Hirano","lines":["t"],"group":"metro","x":3002,"y":2708,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T33","codes":["T33"],"zh":"喜連瓜破","en":"Kire-Uriwari","lines":["t"],"group":"metro","x":3112,"y":2793,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T34","codes":["T34"],"zh":"出戶","en":"Deto","lines":["t"],"group":"metro","x":3221,"y":2879,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T35","codes":["T35"],"zh":"長原","en":"Nagahara","lines":["t"],"group":"metro","x":3331,"y":2964,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"T36","codes":["T36"],"zh":"八尾南","en":"Yaominami","lines":["t"],"group":"metro","x":3440,"y":3050,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"C09","codes":["C09"],"zh":"夢洲","en":"Yumeshima","lines":["c"],"group":"metro","x":420,"y":1890,"dir":"l","major":true,"shape":"circle","tags":["🌐 2025 通車新站 · 大阪世博會場"]},{"id":"COSMOSQ","codes":["C10","P09"],"zh":"宇宙廣場","en":"Cosmosquare","lines":["c","p"],"group":"metro","x":613,"y":1829,"dir":"t","major":true,"shape":"circle","tags":[]},{"id":"C11","codes":["C11"],"zh":"大阪港","en":"Osakako","lines":["c"],"group":"metro","x":807,"y":1768,"dir":"t","major":true,"shape":"circle","tags":["🐋 大阪海遊館 · 天保山摩天輪"]},{"id":"C12","codes":["C12"],"zh":"朝潮橋","en":"Asashiobashi","lines":["c"],"group":"metro","x":1000,"y":1708,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"BENTENCHO","codes":["C13","JR-O15"],"zh":"弁天町","en":"Bentencho","lines":["c","jro"],"group":"metro","x":1193,"y":1647,"dir":"t","major":true,"shape":"circle","tags":["♨️ 空庭溫泉"]},{"id":"C14","codes":["C14"],"zh":"九條","en":"Kujo","lines":["c"],"group":"metro","x":1387,"y":1586,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"AWAZA","codes":["C15","S13"],"zh":"阿波座","en":"Awaza","lines":["c","s"],"group":"metro","x":1580,"y":1525,"dir":"tl","major":true,"shape":"circle","tags":[]},{"id":"SAKAISUJI","codes":["C17","K15"],"zh":"堺筋本町","en":"Sakaisuji-Hommachi","lines":["c","k"],"group":"metro","x":2375,"y":1525,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"MORINOMIYA","codes":["C19","N20","JR-O06"],"zh":"森之宮","en":"Morinomiya","lines":["c","n","jro"],"group":"metro","x":2845,"y":1525,"dir":"tr","major":true,"shape":"circle","tags":["🏯 大阪城公園東口"]},{"id":"MIDORIBASHI","codes":["C20","I20"],"zh":"綠橋","en":"Midoribashi","lines":["c","i"],"group":"metro","x":3110,"y":1525,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"C21","codes":["C21"],"zh":"深江橋","en":"Fukaebashi","lines":["c"],"group":"metro","x":3310,"y":1525,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"C22","codes":["C22"],"zh":"高井田","en":"Takaida","lines":["c"],"group":"metro","x":3510,"y":1525,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"C23","codes":["C23"],"zh":"長田","en":"Nagata","lines":["c"],"group":"metro","x":3710,"y":1525,"dir":"r","major":true,"shape":"circle","tags":["🚆 直通近鐵京阪奈線往生駒・奈良"]},{"id":"S11","codes":["S11"],"zh":"野田阪神","en":"Nodahanshin","lines":["s"],"group":"metro","x":1380,"y":1235,"dir":"l","major":true,"shape":"circle","tags":[]},{"id":"S12","codes":["S12"],"zh":"玉川","en":"Tamagawa","lines":["s"],"group":"metro","x":1465,"y":1375,"dir":"l","major":false,"shape":"circle","tags":[]},{"id":"NISHINAGAHORI","codes":["S14","N13"],"zh":"西長堀","en":"Nishi-Nagahori","lines":["s","n"],"group":"metro","x":1580,"y":1740,"dir":"l","major":true,"shape":"circle","tags":[]},{"id":"S15","codes":["S15"],"zh":"櫻川","en":"Sakuragawa","lines":["s"],"group":"metro","x":1690,"y":1940,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"NIPPOMBASHI","codes":["S17","K17"],"zh":"日本橋","en":"Nippombashi","lines":["s","k"],"group":"metro","x":2375,"y":1940,"dir":"br","major":true,"shape":"circle","tags":["🐟 黑門市場 · 電器街"]},{"id":"TSURUHASHI","codes":["S19","JR-O04"],"zh":"鶴橋","en":"Tsuruhashi","lines":["s","jro"],"group":"metro","x":2845,"y":1940,"dir":"br","major":true,"shape":"circle","tags":["🥩 大阪韓國城 · 燒肉街"]},{"id":"IMAZATO","codes":["S20","I21"],"zh":"今里","en":"Imazato","lines":["s","i"],"group":"metro","x":3110,"y":1940,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"S21","codes":["S21"],"zh":"新深江","en":"Shin-Fukae","lines":["s"],"group":"metro","x":3340,"y":1940,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"S22","codes":["S22"],"zh":"小路","en":"Shoji","lines":["s"],"group":"metro","x":3447,"y":2067,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"S23","codes":["S23"],"zh":"北巽","en":"Kita-Tatsumi","lines":["s"],"group":"metro","x":3553,"y":2193,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"S24","codes":["S24"],"zh":"南巽","en":"Minami-Tatsumi","lines":["s"],"group":"metro","x":3660,"y":2320,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"K12","codes":["K12"],"zh":"扇町","en":"Ogimachi","lines":["k"],"group":"metro","x":2375,"y":1085,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"K14","codes":["K14"],"zh":"北濱","en":"Kitahama","lines":["k"],"group":"metro","x":2375,"y":1345,"dir":"r","major":false,"shape":"circle","tags":["☕ 北濱河岸咖啡街"]},{"id":"NAGAHORIBASHI","codes":["K16","N16"],"zh":"長堀橋","en":"Nagahoribashi","lines":["k","n"],"group":"metro","x":2375,"y":1740,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"K18","codes":["K18"],"zh":"惠美須町","en":"Ebisucho","lines":["k"],"group":"metro","x":2260,"y":2100,"dir":"r","major":false,"shape":"circle","tags":["🗼 通天閣北側入口"]},{"id":"TENGACHAYA","codes":["K20","NK05"],"zh":"天下茶屋","en":"Tengachaya","lines":["k","nk"],"group":"metro","x":2040,"y":2445,"dir":"r","major":true,"shape":"circle","tags":["✈️ 轉乘南海機場快線往關西機場"]},{"id":"TAISHO","codes":["N11","JR-O16"],"zh":"大正","en":"Taisho","lines":["n","jro"],"group":"metro","x":1320,"y":1940,"dir":"l","major":true,"shape":"circle","tags":[]},{"id":"N12","codes":["N12"],"zh":"巨蛋前千代崎","en":"Dome-mae Chiyozaki","lines":["n"],"group":"metro","x":1455,"y":1835,"dir":"l","major":false,"shape":"circle","tags":["🏟️ 京瓷巨蛋大阪"]},{"id":"N14","codes":["N14"],"zh":"西大橋","en":"Nishi-Ohashi","lines":["n"],"group":"metro","x":1680,"y":1740,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"N17","codes":["N17"],"zh":"松屋町","en":"Matsuyamachi","lines":["n"],"group":"metro","x":2455,"y":1740,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"TAMATSUKURI","codes":["N19","JR-O05"],"zh":"玉造","en":"Tamatsukuri","lines":["n","jro"],"group":"metro","x":2845,"y":1740,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"N21","codes":["N21"],"zh":"大阪商務園區","en":"Osaka Business Park","lines":["n"],"group":"metro","x":2845,"y":1375,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"KYOBASHI","codes":["N22","JR-O08"],"zh":"京橋","en":"Kyobashi","lines":["n","jro"],"group":"metro","x":2845,"y":1215,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"GAMO4","codes":["N23","I18"],"zh":"蒲生四丁目","en":"Gamo 4-chome","lines":["n","i"],"group":"metro","x":3110,"y":1215,"dir":"tr","major":true,"shape":"circle","tags":[]},{"id":"N24","codes":["N24"],"zh":"今福鶴見","en":"Imafuku-Tsurumi","lines":["n"],"group":"metro","x":3315,"y":1215,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"N25","codes":["N25"],"zh":"橫堤","en":"Yokozutsumi","lines":["n"],"group":"metro","x":3492,"y":1172,"dir":"b","major":false,"shape":"circle","tags":[]},{"id":"N26","codes":["N26"],"zh":"鶴見綠地","en":"Tsurumi-ryokuchi","lines":["n"],"group":"metro","x":3668,"y":1128,"dir":"t","major":false,"shape":"circle","tags":[]},{"id":"N27","codes":["N27"],"zh":"門真南","en":"Kadoma-minami","lines":["n"],"group":"metro","x":3845,"y":1085,"dir":"r","major":true,"shape":"circle","tags":[]},{"id":"I11","codes":["I11"],"zh":"井高野","en":"Itakano","lines":["i"],"group":"metro","x":2810,"y":220,"dir":"t","major":true,"shape":"circle","tags":[]},{"id":"I12","codes":["I12"],"zh":"瑞光四丁目","en":"Zuiko 4-chome","lines":["i"],"group":"metro","x":2875,"y":332,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"I13","codes":["I13"],"zh":"大桐豐里","en":"Daido-Toyosato","lines":["i"],"group":"metro","x":2940,"y":445,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"I15","codes":["I15"],"zh":"清水","en":"Shimizu","lines":["i"],"group":"metro","x":3110,"y":745,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"I16","codes":["I16"],"zh":"新森古市","en":"Shimmori-Furuichi","lines":["i"],"group":"metro","x":3110,"y":902,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"I17","codes":["I17"],"zh":"關目成育","en":"Sekime-Seiiku","lines":["i"],"group":"metro","x":3110,"y":1060,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"I19","codes":["I19"],"zh":"鴫野","en":"Shigino","lines":["i"],"group":"metro","x":3110,"y":1375,"dir":"r","major":false,"shape":"circle","tags":[]},{"id":"P10","codes":["P10"],"zh":"貿易中心前","en":"Trade Center-mae","lines":["p"],"group":"lrt","x":610,"y":2120,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"P11","codes":["P11"],"zh":"中埠頭","en":"Nakafuto","lines":["p"],"group":"lrt","x":720,"y":2215,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"P12","codes":["P12"],"zh":"港城西","en":"Port Town-nishi","lines":["p"],"group":"lrt","x":830,"y":2310,"dir":"l","major":false,"shape":"square","tags":[]},{"id":"P13","codes":["P13"],"zh":"港城東","en":"Port Town-higashi","lines":["p"],"group":"lrt","x":940,"y":2405,"dir":"b","major":false,"shape":"square","tags":[]},{"id":"P14","codes":["P14"],"zh":"渡輪碼頭","en":"Ferry Terminal","lines":["p"],"group":"lrt","x":1050,"y":2500,"dir":"b","major":false,"shape":"square","tags":[]},{"id":"P15","codes":["P15"],"zh":"南港東","en":"Nanko-higashi","lines":["p"],"group":"lrt","x":1160,"y":2595,"dir":"t","major":false,"shape":"square","tags":[]},{"id":"P16","codes":["P16"],"zh":"南港口","en":"Nankoguchi","lines":["p"],"group":"lrt","x":1270,"y":2690,"dir":"b","major":false,"shape":"square","tags":[]},{"id":"P17","codes":["P17"],"zh":"平林","en":"Hirabayashi","lines":["p"],"group":"lrt","x":1380,"y":2785,"dir":"t","major":false,"shape":"square","tags":[]},{"id":"JRO_OSK","codes":["JR-O11","JR-S"],"zh":"大阪","en":"Osaka","lines":["jro","jrs"],"group":"rail","x":1950,"y":1080,"dir":"tr","major":true,"shape":"diamond","tags":["🚆 JR 西日本大阪總站 · 連通梅田站"]},{"id":"JRO_10","codes":["JR-O10"],"zh":"天滿","en":"Temma","lines":["jro"],"group":"rail","x":2260,"y":1105,"dir":"b","major":false,"shape":"diamond","tags":[]},{"id":"JRO_09","codes":["JR-O09"],"zh":"櫻之宮","en":"Sakuranomiya","lines":["jro"],"group":"rail","x":2560,"y":1130,"dir":"t","major":false,"shape":"diamond","tags":[]},{"id":"JRO_07","codes":["JR-O07"],"zh":"大阪城公園","en":"Osakajokoen","lines":["jro"],"group":"rail","x":2925,"y":1410,"dir":"r","major":false,"shape":"diamond","tags":["🏯 大阪城會館・天守閣"]},{"id":"JRO_03","codes":["JR-O03"],"zh":"桃谷","en":"Momodani","lines":["jro"],"group":"rail","x":2745,"y":2075,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"JRO_02","codes":["JR-O02"],"zh":"寺田町","en":"Teradacho","lines":["jro"],"group":"rail","x":2610,"y":2175,"dir":"r","major":false,"shape":"diamond","tags":[]},{"id":"SHINIMAMIYA","codes":["JR-O19","NK03"],"zh":"新今宮","en":"Shin-Imamiya","lines":["jro","nk"],"group":"rail","x":2070,"y":2285,"dir":"t","major":true,"shape":"diamond","tags":["🚆 JR 轉乘南海電鐵往關西機場"]},{"id":"JRO_18","codes":["JR-O18"],"zh":"今宮","en":"Imamiya","lines":["jro"],"group":"rail","x":1730,"y":2205,"dir":"b","major":false,"shape":"diamond","tags":[]},{"id":"JRO_17","codes":["JR-O17"],"zh":"蘆原橋","en":"Ashiharabashi","lines":["jro"],"group":"rail","x":1530,"y":2110,"dir":"b","major":false,"shape":"diamond","tags":[]},{"id":"NISHIKUJO","codes":["JR-O14","JR-P14"],"zh":"西九條","en":"Nishikujo","lines":["jro","jrp"],"group":"rail","x":1200,"y":1460,"dir":"tl","major":true,"shape":"diamond","tags":["🎢 轉乘 JR 夢咲線往日本環球影城"]},{"id":"JRO_13","codes":["JR-O13"],"zh":"野田","en":"Noda","lines":["jro"],"group":"rail","x":1345,"y":1310,"dir":"t","major":false,"shape":"diamond","tags":[]},{"id":"JRO_12","codes":["JR-O12"],"zh":"福島","en":"Fukushima","lines":["jro"],"group":"rail","x":1620,"y":1140,"dir":"t","major":false,"shape":"diamond","tags":[]},{"id":"JRP_15","codes":["JR-P15"],"zh":"安治川口","en":"Ajikawaguchi","lines":["jrp"],"group":"rail","x":970,"y":1460,"dir":"t","major":false,"shape":"diamond","tags":[]},{"id":"USJ","codes":["JR-P16"],"zh":"環球城 (USJ)","en":"Universal City","lines":["jrp"],"group":"rail","x":740,"y":1460,"dir":"t","major":true,"shape":"diamond","tags":["🎢 日本環球影城 Universal Studios Japan"]},{"id":"JRP_17","codes":["JR-P17"],"zh":"櫻島","en":"Sakurajima","lines":["jrp"],"group":"rail","x":500,"y":1460,"dir":"l","major":false,"shape":"diamond","tags":[]},{"id":"RINKU","codes":["NK31","JR-S46"],"zh":"臨空城","en":"Rinku Town","lines":["nk","jrs"],"group":"rail","x":1840,"y":2860,"dir":"r","major":true,"shape":"diamond","tags":["🛍️ Rinku Premium Outlets 暢貨中心"]},{"id":"KIX","codes":["NK32","JR-S47"],"zh":"關西機場","en":"Kansai Airport","lines":["nk","jrs"],"group":"rail","x":1420,"y":3040,"dir":"l","major":true,"shape":"diamond","tags":["✈️ 關西國際機場 (KIX)"]}];
+  const LINE_SEQUENCES  = {"m":[["M06","M07","M08","M09","M10","M11","M12","SHINOSAKA","M14","M15","UMEDA","YODOYABASHI","HOMMACHI","SHINSAIBASHI","NAMBA","DAIKOKUCHO","DOBUTSUEN","TENNOJI","M24","M25","M26","M27","M28","M29","M30"]],"y":[["NISHIUMEDA","Y12","HOMMACHI","YOTSUBASHI","NAMBA","DAIKOKUCHO","Y17","Y18","Y19","Y20","SUMINOE"]],"t":[["T11","T12","T13","T14","T15","T16","T17","TENROKU","T19","HIGASHIUMEDA","MINAMIMORI","T22","TANI4","TANI6","TANI9","T26","TENNOJI","T28","T29","T30","T31","T32","T33","T34","T35","T36"]],"c":[["C09","COSMOSQ","C11","C12","BENTENCHO","C14","AWAZA","HOMMACHI","SAKAISUJI","TANI4","MORINOMIYA","MIDORIBASHI","C21","C22","C23"]],"s":[["S11","S12","AWAZA","NISHINAGAHORI","S15","NAMBA","NIPPOMBASHI","TANI9","TSURUHASHI","IMAZATO","S21","S22","S23","S24"]],"k":[["TENROKU","K12","MINAMIMORI","K14","SAKAISUJI","NAGAHORIBASHI","NIPPOMBASHI","K18","DOBUTSUEN","TENGACHAYA"]],"n":[["TAISHO","N12","NISHINAGAHORI","N14","SHINSAIBASHI","NAGAHORIBASHI","N17","TANI6","TAMATSUKURI","MORINOMIYA","N21","KYOBASHI","GAMO4","N24","N25","N26","N27"]],"i":[["I11","I12","I13","T13","I15","I16","I17","GAMO4","I19","MIDORIBASHI","IMAZATO"]],"p":[["COSMOSQ","P10","P11","P12","P13","P14","P15","P16","P17","SUMINOE"]],"jro":[["JRO_OSK","JRO_10","JRO_09","KYOBASHI","JRO_07","MORINOMIYA","TAMATSUKURI","TSURUHASHI","JRO_03","JRO_02","TENNOJI","SHINIMAMIYA","JRO_18","JRO_17","TAISHO","BENTENCHO","NISHIKUJO","JRO_13","JRO_12","JRO_OSK"]],"jrp":[["NISHIKUJO","JRP_15","USJ","JRP_17"]],"nk":[["NAMBA","SHINIMAMIYA","TENGACHAYA","RINKU","KIX"]],"jrs":[["SHINOSAKA","JRO_OSK","TENNOJI","RINKU","KIX"]]};
+  const CROSS_TRANSFERS = [["UMEDA","JRO_OSK","地下街步行連通（御堂筋線梅田站 ⇄ JR 大阪站）"],["UMEDA","NISHIUMEDA","地下街步行連通（御堂筋線梅田站 ⇄ 四橋線西梅田站）"],["UMEDA","HIGASHIUMEDA","地下街步行連通（御堂筋線梅田站 ⇄ 谷町線東梅田站）"],["SHINSAIBASHI","YOTSUBASHI","地下通道站內連通（御堂筋線心齋橋站 ⇄ 四橋線四橋站）"],["DOBUTSUEN","SHINIMAMIYA","出站步行約 3 分鐘轉乘（動物園前站 ⇄ JR／南海新今宮站）"]];
+
+  const nodesMap = new Map();
+  RAW_STATIONS.forEach(raw => {
+    nodesMap.set(raw.id, {
+      ...raw,
+      x: Math.round(raw.x * SCALE_LAYOUT + OFFSET_X),
+      y: Math.round(raw.y * SCALE_LAYOUT + OFFSET_Y),
+      transfers: []
+    });
+  });
+
+  CROSS_TRANSFERS.forEach(([a, b, note]) => {
+    const nA = nodesMap.get(a);
+    const nB = nodesMap.get(b);
+    if (!nA || !nB) return;
+    nA.transfers.push({ target: b, note });
+    nB.transfers.push({ target: a, note });
+  });
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs = {}, parent = null) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function buildRoundedPath(pts, radius = 38) {
+    if (pts.length < 2) return '';
+    let d = `M ${pts[0][0]} ${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+      const v1x = p0[0] - p1[0], v1y = p0[1] - p1[1];
+      const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+      const len1 = Math.hypot(v1x, v1y);
+      const len2 = Math.hypot(v2x, v2y);
+      if (len1 < 1 || len2 < 1) { d += ` L ${p1[0]} ${p1[1]}`; continue; }
+      const r = Math.min(radius, len1 / 2.2, len2 / 2.2);
+      const sx = p1[0] + (v1x / len1) * r;
+      const sy = p1[1] + (v1y / len1) * r;
+      const ex = p1[0] + (v2x / len2) * r;
+      const ey = p1[1] + (v2y / len2) * r;
+      d += ` L ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${p1[0]} ${p1[1]} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    }
+    const last = pts[pts.length - 1];
+    d += ` L ${last[0]} ${last[1]}`;
+    return d;
+  }
+
+  function splitZhName(zh) {
+    if (!zh || zh.length <= 7) return [zh];
+    for (const ch of ['(', '（', '／', '-', '・']) {
+      const idx = zh.indexOf(ch);
+      if (idx >= 2) {
+        if (ch === '(' || ch === '（') return [zh.slice(0, idx), zh.slice(idx)];
+        return [zh.slice(0, idx + 1), zh.slice(idx + 1)];
+      }
+    }
+    const mid = Math.ceil(zh.length / 2);
+    return [zh.slice(0, mid), zh.slice(mid)];
+  }
+
+  function splitEnName(en) {
+    if (!en || en.length <= 18) return [en];
+    const mid = Math.floor(en.length / 2);
+    let bestIdx = -1, bestDist = 999;
+    for (let i = 4; i < en.length - 4; i++) {
+      if (en[i] === ' ' || en[i] === '-' || en[i] === '/' || en[i] === '·') {
+        const d = Math.abs(i - mid);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+    }
+    if (bestIdx === -1) return [en];
+    if (en[bestIdx] === ' ') return [en.slice(0, bestIdx), en.slice(bestIdx + 1)];
+    return [en.slice(0, bestIdx + 1).trim(), en.slice(bestIdx + 1).trim()];
+  }
+
+  function scalePath(raw) {
+    return raw.replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, (_, x, y) =>
+      `${Math.round(parseFloat(x) * SCALE_LAYOUT + OFFSET_X)} ${Math.round(parseFloat(y) * SCALE_LAYOUT + OFFSET_Y)}`
+    );
+  }
+
+  const labelRecords = [];
+
+  function renderMap() {
+    const layerWater     = document.getElementById('layer-water');
+    const layerLrtLines  = document.getElementById('layer-lrt-lines');
+    const layerLines     = document.getElementById('layer-lines');
+    const layerTransfers = document.getElementById('layer-transfers');
+    const layerLrtStops  = document.getElementById('layer-lrt-stops');
+    const layerStations  = document.getElementById('layer-stations');
+    const layerExtra     = document.getElementById('layer-labels-extra');
+
+    // A. 水體／海灣／河川
+
+    // 大阪灣（西側與西南關西機場海域）
+    const rawBay = 'M -250 1050 L 920 1120 C 780 1420, 740 1850, 960 2320 C 1180 2780, 1480 2960, 1780 3350 L -250 3350 Z';
+    el('path', { d: scalePath(rawBay), class: 'coast-fill' }, layerWater);
+    const bx = Math.round(420 * SCALE_LAYOUT + OFFSET_X);
+    const by = Math.round(2580 * SCALE_LAYOUT + OFFSET_Y);
+    const bTxt = el('text', { x: bx, y: by, 'text-anchor': 'middle', class: 'sea-label' }, layerWater);
+    bTxt.textContent = '大阪灣 OSAKA BAY';
+
+    // 淀川（自東北斜切大阪北側流入大阪灣）
+    const rawYodo = 'M 3650 80 C 3120 380, 2540 680, 1950 960 C 1450 1160, 1020 1280, 480 1320';
+    const yodoD = scalePath(rawYodo);
+    el('path', { d: yodoD, class: 'river-bank-path' }, layerWater);
+    el('path', { d: yodoD, class: 'river-water-path' }, layerWater);
+    const yx = Math.round(2520 * SCALE_LAYOUT + OFFSET_X);
+    const yy = Math.round(690 * SCALE_LAYOUT + OFFSET_Y);
+    const yTxt = el('text', { x: yx, y: yy, 'text-anchor': 'middle', class: 'river-label', transform: `rotate(-25 ${yx} ${yy})` }, layerWater);
+    yTxt.textContent = '淀川 YODO RIVER';
+    
+
+    // B. 次要／輕軌路線（雙軌枕木風格）
+    DRAW_ORDER_LRT.forEach(lid => {
+      const cfg = LINES[lid];
+      const [ox, oy] = LINE_SHIFTS[lid] || [0, 0];
+      (LINE_SEQUENCES[lid] || []).forEach(seq => {
+        const pts = seq.map(id => { const n = nodesMap.get(id); return [n.x + ox, n.y + oy]; });
+        const d = buildRoundedPath(pts, 30);
+        el('path', {
+          d, class: 'route-line', 'data-line': lid, 'data-group': cfg.group,
+          stroke: cfg.color, 'stroke-width': cfg.width
+        }, layerLrtLines);
+        el('path', {
+          d, class: 'lrt-ties', 'data-line': lid, 'data-group': cfg.group
+        }, layerLrtLines);
+      });
+    });
+
+    // C. 主要軌道與機場快線（兩倍粗實線）
+    DRAW_ORDER_MAIN.forEach(lid => {
+      const cfg = LINES[lid];
+      const [ox, oy] = LINE_SHIFTS[lid] || [0, 0];
+      (LINE_SEQUENCES[lid] || []).forEach(seq => {
+        const pts = seq.map(id => { const n = nodesMap.get(id); return [n.x + ox, n.y + oy]; });
+        el('path', {
+          d: buildRoundedPath(pts, 38),
+          class: `route-line${cfg.style === 'dash' ? ' express-dash' : ''}`,
+          'data-line': lid,
+          'data-group': cfg.group,
+          stroke: cfg.color,
+          'stroke-width': cfg.width
+        }, layerLines);
+      });
+    });
+
+    // D. 跨站轉乘膠囊與步行虛線
+    CROSS_TRANSFERS.forEach(([a, b]) => {
+      const nA = nodesMap.get(a);
+      const nB = nodesMap.get(b);
+      if (!nA || !nB) return;
+      const dx = nB.x - nA.x;
+      const dy = nB.y - nA.y;
+      const dist = Math.hypot(dx, dy);
+      const linesAttr = [...new Set([...nA.lines, ...nB.lines])].join(',');
+      const groupsAttr = [...new Set([nA.group, nB.group])].join(',');
+      if (dist <= 150) {
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        const cx = (nA.x + nB.x) / 2;
+        const cy = (nA.y + nB.y) / 2;
+        const h = 44, w = dist + h;
+        el('rect', {
+          x: cx - w / 2, y: cy - h / 2, width: w, height: h, rx: h / 2, ry: h / 2,
+          transform: `rotate(${angle.toFixed(1)} ${cx} ${cy})`,
+          class: 'transfer-capsule',
+          'data-lines': linesAttr,
+          'data-groups': groupsAttr
+        }, layerTransfers);
+      } else {
+        el('line', {
+          x1: nA.x, y1: nA.y, x2: nB.x, y2: nB.y,
+          class: 'transfer-walk',
+          'data-lines': linesAttr,
+          'data-groups': groupsAttr
+        }, layerTransfers);
+      }
+    });
+
+    // E. 繪製所有車站節點與雙語常駐標籤
+    nodesMap.forEach(st => {
+      const isLrt = st.group === 'lrt';
+      const isShared = st.lines.length > 1 || st.transfers.length > 0;
+      const primaryColor = LINES[st.lines[0]].color;
+      const parentLayer = isLrt ? layerLrtStops : layerStations;
+
+      const g = el('g', {
+        class: `station-group${st.major || isShared ? ' is-major' : ''}${isLrt ? ' is-lrt' : ''}`,
+        'data-id': st.id,
+        'data-lines': st.lines.join(','),
+        'data-group': st.group
+      }, parentLayer);
+
+      el('circle', { cx: st.x, cy: st.y, r: 30, fill: 'transparent' }, g);
+
+      if (st.shape === 'diamond') {
+        const s = st.major ? 18.0 : 14.8;
+        el('polygon', {
+          points: `${st.x},${st.y - s} ${st.x + s},${st.y} ${st.x},${st.y + s} ${st.x - s},${st.y}`,
+          fill: '#FFFFFF',
+          stroke: primaryColor,
+          'stroke-width': 5.2
+        }, g);
+        el('circle', { cx: st.x, cy: st.y, r: 5.0, fill: primaryColor }, g);
+      } else if (st.shape === 'square') {
+        const sz = st.major ? 22.0 : 18.0;
+        el('rect', {
+          x: st.x - sz / 2, y: st.y - sz / 2, width: sz, height: sz, rx: 4.5,
+          fill: '#FFFFFF',
+          stroke: primaryColor,
+          'stroke-width': 4.6
+        }, g);
+      } else {
+        el('circle', {
+          cx: st.x, cy: st.y,
+          r: isShared ? 16.0 : 12.6,
+          fill: '#FFFFFF',
+          stroke: isShared ? '#162B3D' : primaryColor,
+          'stroke-width': isShared ? 6.0 : 5.2
+        }, g);
+        if (st.lines.length > 1) {
+          el('circle', { cx: st.x, cy: st.y, r: 6.0, fill: primaryColor }, g);
+        }
+      }
+
+      const labelG = el('g', { class: 'label-wrap' }, g);
+      const txt = el('text', { x: 0, y: 0, 'text-anchor': 'start', class: 'station-label' }, labelG);
+
+      const codeStr = st.codes && st.codes.length ? `${st.codes[0]} ` : '';
+      const zhLines = splitZhName(st.zh);
+      const zhDyNext = isLrt ? 36.0 : ((st.major || isShared) ? 45.0 : 40.5);
+      zhLines.forEach((zhPart, idx) => {
+        const zhLine = el('tspan', { x: 0, dy: idx === 0 ? 0 : zhDyNext }, txt);
+        if (idx === 0 && codeStr) {
+          const cs = el('tspan', { class: 'station-code-mini' }, zhLine);
+          cs.textContent = codeStr;
+        }
+        const ns = el('tspan', {}, zhLine);
+        ns.textContent = zhPart;
+      });
+
+      const enLines = splitEnName(st.en);
+      const enDyFirst = isLrt ? 34.0 : ((st.major || isShared) ? 43.0 : 39.5);
+      const enDyNext  = isLrt ? 29.5 : ((st.major || isShared) ? 37.5 : 34.5);
+      enLines.forEach((enPart, idx) => {
+        const enSpan = el('tspan', {
+          x: 0,
+          dy: idx === 0 ? enDyFirst : enDyNext,
+          class: 'station-en-label'
+        }, txt);
+        enSpan.textContent = enPart;
+      });
+
+      let priority = 3;
+      if (!isLrt && (st.major || isShared)) priority = 1;
+      else if (!isLrt) priority = 2;
+      else if (st.major) priority = 2.5;
+
+      labelRecords.push({ st, labelG, txt, priority });
+
+      g.addEventListener('click', (e) => {
+        if (hasMoved) return;
+        e.stopPropagation();
+        selectNode(st.id, false);
+      });
+    });
+
+    // F. 路線圖內嵌免責聲明與繪製署名（兩行並列，由 updatePosterFrame 自動精準置中並上移留白）
+    const discG = el('g', { id: 'map-disclaimer-group', class: 'map-disclaimer-group' }, layerExtra);
+    el('rect', {
+      id: 'map-disclaimer-rect',
+      x: 0, y: 0, width: 3160, height: 152, rx: 44, ry: 44,
+      class: 'map-disclaimer-box'
+    }, discG);
+    const discTxt = el('text', {
+      id: 'map-disclaimer-txt',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-disclaimer-text'
+    }, discG);
+    discTxt.textContent = '本圖係依據公開大眾運輸資訊獨立繪製之參考示意圖，非官方發行版本，實際路線與轉乘資訊請以各營運單位公告為準。';
+    const creditTxt = el('text', {
+      id: 'map-credit-txt',
+      x: 0, y: 0, 'text-anchor': 'middle',
+      class: 'map-credit-text'
+    }, discG);
+    creditTxt.textContent = 'Illustrated by Lynn Tu, 2027';
+  }
+
+  /* =========================================================
+     16 方向 × 11 距離階梯＋24 角度螺旋防碰撞排字 ＋ 圓角海報框
+     ========================================================= */
+  let posterBounds = { x: 0, y: 0, w: MAP_W, h: MAP_H };
+
+  function resolveLabelCollisions() {
+    const layerLeaders = document.getElementById('layer-leaders');
+    layerLeaders.innerHTML = '';
+
+    const placedRects = [];
+    nodesMap.forEach(st => {
+      const r = st.major ? 25 : 20;
+      placedRects.push({ x1: st.x - r, y1: st.y - r, x2: st.x + r, y2: st.y + r, owner: st.id });
+    });
+
+    function overlaps(rect, ownerId) {
+      for (let i = 0; i < placedRects.length; i++) {
+        const b = placedRects[i];
+        if (b.owner === ownerId) continue;
+        if (rect.x1 < b.x2 && rect.x2 > b.x1 && rect.y1 < b.y2 && rect.y2 > b.y1) return true;
+      }
+      return false;
+    }
+
+    const DIR_VECS = [
+      { id: 'r',   vx:  1.00, vy:  0.00, anchor: 'start'  },
+      { id: 'l',   vx: -1.00, vy:  0.00, anchor: 'end'    },
+      { id: 't',   vx:  0.00, vy: -1.00, anchor: 'middle' },
+      { id: 'b',   vx:  0.00, vy:  1.00, anchor: 'middle' },
+      { id: 'tr',  vx:  0.78, vy: -0.78, anchor: 'start'  },
+      { id: 'tl',  vx: -0.78, vy: -0.78, anchor: 'end'    },
+      { id: 'br',  vx:  0.78, vy:  0.78, anchor: 'start'  },
+      { id: 'bl',  vx: -0.78, vy:  0.78, anchor: 'end'    },
+      { id: 'r_u', vx:  1.00, vy: -0.46, anchor: 'start'  },
+      { id: 'r_d', vx:  1.00, vy:  0.46, anchor: 'start'  },
+      { id: 'l_u', vx: -1.00, vy: -0.46, anchor: 'end'    },
+      { id: 'l_d', vx: -1.00, vy:  0.46, anchor: 'end'    },
+      { id: 't_r', vx:  0.48, vy: -1.00, anchor: 'middle' },
+      { id: 't_l', vx: -0.48, vy: -1.00, anchor: 'middle' },
+      { id: 'b_r', vx:  0.48, vy:  1.00, anchor: 'middle' },
+      { id: 'b_l', vx: -0.48, vy:  1.00, anchor: 'middle' }
+    ];
+    const DIR_MAP = Object.fromEntries(DIR_VECS.map(v => [v.id, v]));
+    const OPPOSITE = { r: 'l', l: 'r', t: 'b', b: 't', tr: 'bl', bl: 'tr', tl: 'br', br: 'tl' };
+
+    function dirOrder(pref) {
+      const arr = [];
+      if (DIR_MAP[pref]) arr.push(pref);
+      if (OPPOSITE[pref] && DIR_MAP[OPPOSITE[pref]]) arr.push(OPPOSITE[pref]);
+      DIR_VECS.forEach(v => { if (!arr.includes(v.id)) arr.push(v.id); });
+      return arr;
+    }
+
+    function computeBoxVec(st, vx, vy, anchor, dist, w, h, topOffset, pad) {
+      const lx = st.x + vx * dist;
+      let y1;
+      if (vy === 0) y1 = st.y - h / 2;
+      else if (vy < 0) y1 = st.y + vy * dist - h;
+      else y1 = st.y + vy * dist;
+      const ly = y1 - topOffset;
+
+      let x1;
+      if (anchor === 'start') x1 = lx;
+      else if (anchor === 'end') x1 = lx - w;
+      else x1 = lx - w / 2;
+
+      return {
+        lx, ly, anchor,
+        rect: { x1: x1 - pad, y1: y1 - pad, x2: x1 + w + pad, y2: y1 + h + pad }
+      };
+    }
+
+    labelRecords.sort((a, b) => a.priority - b.priority);
+    const DIST_TIERS = [34, 52, 76, 106, 142, 184, 232, 286, 348, 418, 496];
+    let maxContentY = -Infinity;
+
+    labelRecords.forEach(rec => {
+      const { st, labelG, txt } = rec;
+      txt.setAttribute('text-anchor', 'start');
+      const bb = txt.getBBox();
+      const w = bb.width || 96;
+      const h = bb.height || 40;
+      const topOffset = bb.y;
+      const pad = 8.0;
+
+      const dirs = dirOrder(st.dir);
+      let chosen = null;
+
+      outer:
+      for (let ti = 0; ti < DIST_TIERS.length; ti++) {
+        const dist = DIST_TIERS[ti];
+        for (let di = 0; di < dirs.length; di++) {
+          const v = DIR_MAP[dirs[di]];
+          const cand = computeBoxVec(st, v.vx, v.vy, v.anchor, dist, w, h, topOffset, pad);
+          if (!overlaps(cand.rect, st.id)) {
+            chosen = { ...cand, dist };
+            break outer;
+          }
+        }
+      }
+
+      if (!chosen) {
+        spiral:
+        for (let dist = 560; dist <= 920; dist += 70) {
+          for (let k = 0; k < 24; k++) {
+            const ang = (k / 24) * Math.PI * 2;
+            const vx = Math.cos(ang), vy = Math.sin(ang);
+            const anchor = vx > 0.25 ? 'start' : (vx < -0.25 ? 'end' : 'middle');
+            const cand = computeBoxVec(st, vx, vy, anchor, dist, w, h, topOffset, pad);
+            if (!overlaps(cand.rect, st.id)) {
+              chosen = { ...cand, dist };
+              break spiral;
+            }
+          }
+        }
+      }
+
+      if (!chosen) {
+        const v = DIR_MAP[st.dir] || DIR_VECS[0];
+        chosen = { ...computeBoxVec(st, v.vx, v.vy, v.anchor, 36, w, h, topOffset, pad), dist: 36 };
+      }
+
+      txt.setAttribute('text-anchor', chosen.anchor);
+      labelG.setAttribute('transform', `translate(${chosen.lx.toFixed(1)}, ${chosen.ly.toFixed(1)})`);
+      placedRects.push({ ...chosen.rect, owner: st.id });
+      if (chosen.rect.y2 > maxContentY) maxContentY = chosen.rect.y2;
+
+      if (chosen.dist >= 68) {
+        const closestX = Math.max(chosen.rect.x1 + pad, Math.min(st.x, chosen.rect.x2 - pad));
+        const closestY = Math.max(chosen.rect.y1 + pad, Math.min(st.y, chosen.rect.y2 - pad));
+        el('line', {
+          x1: st.x, y1: st.y,
+          x2: closestX.toFixed(1), y2: closestY.toFixed(1),
+          class: 'leader-line',
+          'data-lines': st.lines.join(','),
+          'data-group': st.group
+        }, layerLeaders);
+      }
+    });
+
+    updatePosterFrame(maxContentY);
+  }
+
+  function updatePosterFrame(maxContentY) {
+    const contentLayerIds = [
+      'layer-lrt-lines', 'layer-lines', 'layer-transfers', 'layer-leaders', 'layer-lrt-stops', 'layer-stations'
+    ];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = maxContentY || -Infinity;
+
+    contentLayerIds.forEach(id => {
+      const layer = document.getElementById(id);
+      if (!layer) return;
+      try {
+        const b = layer.getBBox();
+        if (b && b.width > 0 && b.height > 0) {
+          if (b.x < minX) minX = b.x;
+          if (b.y < minY) minY = b.y;
+          if (b.x + b.width > maxX) maxX = b.x + b.width;
+          if (b.y + b.height > maxY) maxY = b.y + b.height;
+        }
+      } catch (_) {}
+    });
+
+    if (!isFinite(minX) || !isFinite(maxX)) {
+      minX = 0; minY = 0; maxX = MAP_W; maxY = MAP_H - 180;
+    }
+
+    const PAD_X = 130;
+    const PAD_TOP = 115;
+    const DISC_TOP_GAP = 42;
+    const DISC_H = 152;
+    const PAD_BOTTOM = 215;
+
+    const px = Math.floor(minX - PAD_X);
+    const py = Math.floor(minY - PAD_TOP);
+    const pw = Math.ceil((maxX - minX) + PAD_X * 2);
+    const discRectY = Math.round(maxY + DISC_TOP_GAP);
+    const ph = Math.ceil((discRectY + DISC_H + PAD_BOTTOM) - py);
+
+    posterBounds = { x: px, y: py, w: pw, h: ph };
+
+    const discRect  = document.getElementById('map-disclaimer-rect');
+    const discTxt   = document.getElementById('map-disclaimer-txt');
+    const creditTxt = document.getElementById('map-credit-txt');
+    if (discRect && discTxt) {
+      const boxW = Math.min(3160, pw - 160);
+      const centerX = (px + pw / 2).toFixed(1);
+      discRect.setAttribute('x', (px + (pw - boxW) / 2).toFixed(1));
+      discRect.setAttribute('y', discRectY.toFixed(1));
+      discRect.setAttribute('width', boxW.toFixed(1));
+      discRect.setAttribute('height', DISC_H.toFixed(1));
+      discTxt.setAttribute('x', centerX);
+      discTxt.setAttribute('y', (discRectY + 62).toFixed(1));
+      if (creditTxt) {
+        creditTxt.setAttribute('x', centerX);
+        creditTxt.setAttribute('y', (discRectY + 118).toFixed(1));
+      }
+    }
+
+    const bgRect    = document.getElementById('poster-bg');
+    const innerRect = document.getElementById('poster-inner-border');
+    const clipRect  = document.getElementById('poster-clip-rect');
+    if (bgRect) {
+      bgRect.setAttribute('x', px);
+      bgRect.setAttribute('y', py);
+      bgRect.setAttribute('width', pw);
+      bgRect.setAttribute('height', ph);
+    }
+    if (clipRect) {
+      clipRect.setAttribute('x', px + 8);
+      clipRect.setAttribute('y', py + 8);
+      clipRect.setAttribute('width', pw - 16);
+      clipRect.setAttribute('height', ph - 16);
+    }
+    if (innerRect) {
+      innerRect.setAttribute('x', px + 30);
+      innerRect.setAttribute('y', py + 30);
+      innerRect.setAttribute('width', pw - 60);
+      innerRect.setAttribute('height', ph - 60);
+    }
+
+    updateZoomLimits();
+  }
+
+  /* =========================================================
+     視口縮放與手勢引擎（動態完整全覽下限 + 四邊拖曳牆 + 60vh iframe 優化）
+     ========================================================= */
+  const viewport   = document.getElementById('viewport');
+  const world      = document.getElementById('world');
+  const controls   = document.getElementById('controls');
+  const sheet      = document.getElementById('sheet');
+  const btnZoomIn  = document.getElementById('btnZoomIn');
+  const btnZoomOut = document.getElementById('btnZoomOut');
+
+  const view = { x: 0, y: 0, scale: 1, minScale: 0.05, maxScale: 3.0 };
+  let animFrame = null;
+
+  function getSafeMetrics() {
+    const rect = viewport.getBoundingClientRect();
+    const topPad = 44;
+    const edgePad = 10;
+    const sheetExtra = (sheet && sheet.classList.contains('open'))
+      ? Math.min(rect.height * 0.44, 185)
+      : 0;
+    return {
+      vw: rect.width || window.innerWidth,
+      vh: rect.height || window.innerHeight,
+      topPad,
+      edgePad,
+      sheetExtra
+    };
+  }
+
+  function updateZoomLimits() {
+    const { vw, vh, topPad, edgePad } = getSafeMetrics();
+    const availW = Math.max(120, vw - edgePad * 2);
+    const availH = Math.max(120, vh - topPad - edgePad);
+    const fitScale = Math.min(availW / posterBounds.w, availH / posterBounds.h);
+    view.minScale = Math.max(0.015, fitScale);
+    view.maxScale = Math.max(2.4, fitScale * 18);
+  }
+
+  function clampView(x, y, scale) {
+    const { vw, vh, topPad, edgePad, sheetExtra } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(view.maxScale, scale));
+    const rw = posterBounds.w * s;
+    const rh = posterBounds.h * s;
+
+    let nx = x, ny = y;
+    const availW = vw - edgePad * 2;
+    if (rw <= availW + 0.5) {
+      nx = (vw - rw) / 2 - posterBounds.x * s;
+    } else {
+      const maxX = edgePad - posterBounds.x * s;
+      const minX = vw - edgePad - (posterBounds.x + posterBounds.w) * s;
+      nx = Math.max(minX, Math.min(maxX, nx));
+    }
+
+    const usableBottom = vh - edgePad - sheetExtra;
+    const availH = Math.max(60, usableBottom - topPad);
+    if (rh <= (vh - topPad - edgePad) + 0.5 && sheetExtra === 0) {
+      ny = topPad + ((vh - topPad - edgePad) - rh) / 2 - posterBounds.y * s;
+    } else {
+      const maxY = topPad - posterBounds.y * s;
+      const minY = usableBottom - (posterBounds.y + posterBounds.h) * s;
+      if (minY > maxY) {
+        ny = topPad + (availH - rh) / 2 - posterBounds.y * s;
+      } else {
+        ny = Math.max(minY, Math.min(maxY, ny));
+      }
+    }
+    return { x: nx, y: ny, scale: s };
+  }
+
+  function syncZoomBtnState() {
+    if (btnZoomOut) btnZoomOut.classList.toggle('at-limit', view.scale <= view.minScale * 1.01);
+    if (btnZoomIn)  btnZoomIn.classList.toggle('at-limit', view.scale >= view.maxScale * 0.99);
+  }
+
+  function applyTransform(shouldClamp = true) {
+    if (shouldClamp) {
+      const c = clampView(view.x, view.y, view.scale);
+      view.x = c.x; view.y = c.y; view.scale = c.scale;
+    }
+    world.setAttribute('transform', `translate(${view.x.toFixed(2)}, ${view.y.toFixed(2)}) scale(${view.scale.toFixed(4)})`);
+    syncZoomBtnState();
+  }
+
+  function animateTo(targetX, targetY, targetScale, duration = 290) {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    const clamped = clampView(targetX, targetY, targetScale);
+    const sx = view.x, sy = view.y, ss = view.scale;
+    const t0 = performance.now();
+    function step(now) {
+      const p = Math.min(1, (now - t0) / duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      view.x = sx + (clamped.x - sx) * ease;
+      view.y = sy + (clamped.y - sy) * ease;
+      view.scale = ss + (clamped.scale - ss) * ease;
+      applyTransform(false);
+      if (p < 1) animFrame = requestAnimationFrame(step);
+      else applyTransform(true);
+    }
+    animFrame = requestAnimationFrame(step);
+  }
+
+  function focusPoint(wx, wy, targetScale = 0.56, instant = false) {
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(view.maxScale, targetScale));
+    const sheetOpen = sheet && sheet.classList.contains('open');
+    const centerY = sheetOpen ? (topPad + (vh - topPad) * 0.34) : (topPad + (vh - topPad) * 0.50);
+    const tx = vw / 2 - wx * s;
+    const ty = centerY - wy * s;
+    if (instant) {
+      view.x = tx; view.y = ty; view.scale = s;
+      applyTransform(true);
+    } else {
+      animateTo(tx, ty, s);
+    }
+  }
+
+
+  function focusV1(instant = false) {
+    updateZoomLimits();
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(0.60, Math.min(vw / (1650 * SCALE_LAYOUT), (vh - topPad) / (1250 * SCALE_LAYOUT))));
+    focusPoint(2150 * SCALE_LAYOUT + OFFSET_X, 1680 * SCALE_LAYOUT + OFFSET_Y, s, instant);
+  }
+  function focusV2() {
+    updateZoomLimits();
+    const { vw, vh, topPad } = getSafeMetrics();
+    const s = Math.max(view.minScale, Math.min(0.56, Math.min(vw / (2050 * SCALE_LAYOUT), (vh - topPad) / (1550 * SCALE_LAYOUT))));
+    focusPoint(1260 * SCALE_LAYOUT + OFFSET_X, 2240 * SCALE_LAYOUT + OFFSET_Y, s, false);
+  }
+    
+
+  function fitAll(instant = false) {
+    updateZoomLimits();
+    const c = clampView(0, 0, view.minScale);
+    if (instant) {
+      view.x = c.x; view.y = c.y; view.scale = c.scale;
+      applyTransform(true);
+    } else {
+      animateTo(c.x, c.y, c.scale);
+    }
+  }
+
+  function zoomAt(clientX, clientY, factor) {
+    const rect = viewport.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const newScale = Math.max(view.minScale, Math.min(view.maxScale, view.scale * factor));
+    const ratio = newScale / view.scale;
+    view.x = px - (px - view.x) * ratio;
+    view.y = py - (py - view.y) * ratio;
+    view.scale = newScale;
+    applyTransform(true);
+  }
+
+  let isDragging = false, hasMoved = false;
+  let lastX = 0, lastY = 0, downX = 0, downY = 0;
+
+  viewport.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (animFrame) cancelAnimationFrame(animFrame);
+    isDragging = true; hasMoved = false;
+    lastX = downX = e.clientX;
+    lastY = downY = e.clientY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) hasMoved = true;
+    view.x += e.clientX - lastX;
+    view.y += e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    applyTransform(true);
+  });
+
+  window.addEventListener('mouseup', () => { isDragging = false; });
+
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (animFrame) cancelAnimationFrame(animFrame);
+    zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.14 : 0.88);
+  }, { passive: false });
+
+  let pinchDist = 0, pinchMidX = 0, pinchMidY = 0, lastTapTime = 0;
+
+  viewport.addEventListener('touchstart', (e) => {
+    if (animFrame) cancelAnimationFrame(animFrame);
+    if (e.touches.length === 1) {
+      isDragging = true; hasMoved = false;
+      lastX = downX = e.touches[0].clientX;
+      lastY = downY = e.touches[0].clientY;
+      const now = Date.now();
+      if (now - lastTapTime < 280 && !e.target.closest('.station-group')) {
+        zoomAt(lastX, lastY, 1.55);
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+      }
+    } else if (e.touches.length === 2) {
+      isDragging = false; hasMoved = true;
+      const t1 = e.touches[0], t2 = e.touches[1];
+      pinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      pinchMidX = (t1.clientX + t2.clientX) / 2;
+      pinchMidY = (t1.clientY + t2.clientY) / 2;
+    }
+  }, { passive: true });
+
+  viewport.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 1 && isDragging) {
+      e.preventDefault();
+      const t = e.touches[0];
+      if (Math.hypot(t.clientX - downX, t.clientY - downY) > 8) hasMoved = true;
+      view.x += t.clientX - lastX;
+      view.y += t.clientY - lastY;
+      lastX = t.clientX; lastY = t.clientY;
+      applyTransform(true);
+    } else if (e.touches.length === 2) {
+      e.preventDefault();
+      const t1 = e.touches[0], t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+      if (pinchDist > 0) {
+        view.x += (midX - pinchMidX);
+        view.y += (midY - pinchMidY);
+        zoomAt(midX, midY, dist / pinchDist);
+      }
+      pinchDist = dist; pinchMidX = midX; pinchMidY = midY;
+    }
+  }, { passive: false });
+
+  viewport.addEventListener('touchend', (e) => {
+    if (e.touches.length < 2) pinchDist = 0;
+    if (e.touches.length === 0) isDragging = false;
+  });
+
+  viewport.addEventListener('click', () => {
+    if (hasMoved) return;
+    closeSheet();
+    closeLegend();
+  });
+
+  window.addEventListener('resize', () => {
+    updateZoomLimits();
+    applyTransform(true);
+  });
+
+  /* =========================================================
+     車站資訊卡、圖層開關、路線篩選與搜尋
+     ========================================================= */
+  const sheetBadges    = document.getElementById('sheetBadges');
+  const sheetTitle     = document.getElementById('sheetTitle');
+  const sheetSub       = document.getElementById('sheetSub');
+  const sheetTags      = document.getElementById('sheetTags');
+  const transferBox    = document.getElementById('transferBox');
+  const transferList   = document.getElementById('transferList');
+  const transferNote   = document.getElementById('transferNote');
+  const layerHighlight = document.getElementById('layer-highlight');
+
+  function selectNode(id, shouldFocus = true) {
+    const st = nodesMap.get(id);
+    if (!st) return;
+
+    if (!visibleGroups[st.group]) toggleGroup(st.group, true);
+
+    layerHighlight.innerHTML = '';
+    el('circle', { cx: st.x, cy: st.y, r: 28, class: 'selected-ring' }, layerHighlight);
+
+    sheetBadges.innerHTML = '';
+    st.lines.forEach((lid, idx) => {
+      const cfg = LINES[lid];
+      const code = st.codes[idx] || st.codes[0] || '';
+      const b = document.createElement('span');
+      b.className = 'code-badge';
+      b.style.background = cfg.color;
+      b.textContent = code ? `${cfg.sys} ${code} · ${cfg.zh}` : `${cfg.sys} · ${cfg.zh}`;
+      sheetBadges.appendChild(b);
+    });
+
+    sheetTitle.textContent = st.zh;
+    sheetSub.textContent = `${st.en} · ${st.lines.map(lid => LINES[lid].name).join(' / ')}`;
+
+    sheetTags.innerHTML = '';
+    if (st.lines.length > 1) {
+      const t = document.createElement('span');
+      t.className = 'meta-tag';
+      t.textContent = `🔄 ${st.lines.length} 條路線轉乘樞紐`;
+      sheetTags.appendChild(t);
+    }
+    st.tags.forEach(tagText => {
+      const t = document.createElement('span');
+      t.className = 'meta-tag';
+      t.textContent = tagText;
+      sheetTags.appendChild(t);
+    });
+
+    transferList.innerHTML = '';
+    const notes = [];
+    let hasButtons = false;
+
+    st.transfers.forEach(tr => {
+      const target = nodesMap.get(tr.target);
+      if (!target) return;
+      hasButtons = true;
+      notes.push(tr.note);
+      const cfg = LINES[target.lines[0]];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'transfer-btn';
+      btn.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${cfg.sys} ${target.codes[0] || ''}</span><span>前往 ${target.zh}</span>`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectNode(target.id, true);
+      });
+      transferList.appendChild(btn);
+    });
+
+    if (st.lines.length > 1) {
+      hasButtons = true;
+      st.lines.forEach(lid => {
+        const cfg = LINES[lid];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'transfer-btn';
+        btn.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${cfg.sys}</span><span>高亮 ${cfg.zh}</span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          applyLineFilter(lid);
+        });
+        transferList.appendChild(btn);
+      });
+      notes.push('點擊路線按鈕可單線高亮顯示完整走線，再點一次恢復全圖。');
+    }
+
+    if (hasButtons) {
+      transferBox.style.display = 'block';
+      transferNote.textContent = [...new Set(notes)].join('；');
+    } else {
+      transferBox.style.display = 'none';
+    }
+
+    sheet.classList.add('open');
+    controls.classList.add('hidden-by-sheet');
+    if (shouldFocus) focusPoint(st.x, st.y, Math.max(view.scale, 0.56));
+  }
+
+  function closeSheet() {
+    sheet.classList.remove('open');
+    controls.classList.remove('hidden-by-sheet');
+    layerHighlight.innerHTML = '';
+    applyTransform(true);
+  }
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+
+  const visibleGroups = { metro: true, rail: true, lrt: true };
+
+  function syncLayerVisibility() {
+    document.querySelectorAll('[data-group]').forEach(node => {
+      const grp = node.getAttribute('data-group');
+      node.classList.toggle('layer-hidden', !visibleGroups[grp]);
+    });
+    document.querySelectorAll('[data-groups]').forEach(node => {
+      const grps = node.getAttribute('data-groups').split(',');
+      const hide = grps.some(g => !visibleGroups[g]);
+      node.classList.toggle('layer-hidden', hide);
+    });
+    document.querySelectorAll('.layer-toggle').forEach(btn => {
+      btn.classList.toggle('on', !!visibleGroups[btn.dataset.layer]);
+    });
+  }
+
+  function toggleGroup(groupName, forceState = null) {
+    visibleGroups[groupName] = forceState !== null ? forceState : !visibleGroups[groupName];
+    syncLayerVisibility();
+  }
+
+  document.querySelectorAll('.layer-toggle').forEach(btn => {
+    btn.addEventListener('click', () => toggleGroup(btn.dataset.layer));
+  });
+
+  const legendToggle = document.getElementById('legendToggle');
+  const legendPanel  = document.getElementById('legendPanel');
+  const legendClose  = document.getElementById('legendClose');
+  const legendList   = document.getElementById('legendList');
+  let activeLineFilter = null;
+
+  function closeLegend() {
+    legendPanel.classList.remove('open');
+    legendToggle.classList.remove('active');
+  }
+
+  function applyLineFilter(lineId) {
+    activeLineFilter = (activeLineFilter === lineId) ? null : lineId;
+    if (activeLineFilter) {
+      const grp = LINES[activeLineFilter].group;
+      if (!visibleGroups[grp]) toggleGroup(grp, true);
+    }
+
+    document.querySelectorAll('.legend-chip').forEach(ch => {
+      ch.classList.toggle('active', ch.dataset.line === activeLineFilter);
+    });
+    document.querySelectorAll('.route-line, .lrt-ties').forEach(p => {
+      p.classList.toggle('dimmed', !!activeLineFilter && p.dataset.line !== activeLineFilter);
+    });
+    document.querySelectorAll('.station-group, .leader-line').forEach(g => {
+      const ls = g.dataset.lines.split(',');
+      g.classList.toggle('dimmed', !!activeLineFilter && !ls.includes(activeLineFilter));
+    });
+    document.querySelectorAll('.transfer-capsule, .transfer-walk').forEach(c => {
+      const ls = c.dataset.lines.split(',');
+      c.classList.toggle('dimmed', !!activeLineFilter && !ls.includes(activeLineFilter));
+    });
+  }
+
+  Object.values(LINES).forEach(cfg => {
+    const chip = document.createElement('div');
+    chip.className = 'legend-chip';
+    chip.dataset.line = cfg.id;
+    const swatchStyle = cfg.style === 'dash'
+      ? `background: repeating-linear-gradient(90deg, ${cfg.color} 0 6px, transparent 6px 10px);`
+      : cfg.style === 'lrt'
+      ? `background: repeating-linear-gradient(90deg, ${cfg.color} 0 5px, #FFFFFF 5px 8px); border: 1.5px solid ${cfg.color};`
+      : `background: ${cfg.color};`;
+    chip.innerHTML = `<span class="sys-tag" style="background:${cfg.color}">${cfg.sys}</span><span class="line-swatch" style="${swatchStyle}"></span><span>${cfg.zh} · ${cfg.name}</span>`;
+    chip.addEventListener('click', () => applyLineFilter(cfg.id));
+    legendList.appendChild(chip);
+  });
+
+  legendToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = legendPanel.classList.toggle('open');
+    legendToggle.classList.toggle('active', isOpen);
+  });
+
+  legendClose.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeLegend();
+  });
+
+  document.getElementById('legendReset').addEventListener('click', () => {
+    activeLineFilter = null;
+    applyLineFilter(null);
+  });
+
+  const searchInput   = document.getElementById('searchInput');
+  const searchClear   = document.getElementById('searchClear');
+  const searchResults = document.getElementById('searchResults');
+
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+    searchClear.classList.toggle('visible', q.length > 0);
+    if (!q) { searchResults.classList.remove('open'); return; }
+
+    searchResults.innerHTML = '';
+    const matches = [];
+
+    Object.values(LINES).forEach(cfg => {
+      const hay = `${cfg.sys} ${cfg.zh} ${cfg.name}`.toLowerCase();
+      if (hay.includes(q)) matches.push({ type: 'line', cfg });
+    });
+
+    nodesMap.forEach(st => {
+      const lineStr = st.lines.map(lid => `${LINES[lid].sys} ${LINES[lid].zh} ${LINES[lid].name}`).join(' ');
+      const hay = `${st.codes.join(' ')} ${st.zh} ${st.en} ${lineStr}`.toLowerCase();
+      if (hay.includes(q)) matches.push({ type: 'station', st });
+    });
+
+    if (matches.length === 0) {
+      searchResults.innerHTML = `<div class="search-item" style="color:#65829A;cursor:default;">找不到符合的車站或路線</div>`;
+    } else {
+      matches.slice(0, 15).forEach(entry => {
+        const div = document.createElement('div');
+        div.className = 'search-item';
+        if (entry.type === 'line') {
+          const cfg = entry.cfg;
+          div.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${cfg.sys}</span><span>${cfg.zh}</span><span class="search-en">單線高亮</span>`;
+          div.addEventListener('click', () => {
+            searchResults.classList.remove('open');
+            searchInput.blur();
+            activeLineFilter = null;
+            applyLineFilter(cfg.id);
+          });
+        } else {
+          const st = entry.st;
+          const cfg = LINES[st.lines[0]];
+          const badge = st.codes[0] ? `${st.codes[0]}` : cfg.sys;
+          div.innerHTML = `<span class="code-badge" style="background:${cfg.color}">${badge}</span><span>${st.zh}</span><span class="search-en">${st.en}</span>`;
+          div.addEventListener('click', () => {
+            searchResults.classList.remove('open');
+            searchInput.blur();
+            if (activeLineFilter && !st.lines.includes(activeLineFilter)) applyLineFilter(null);
+            selectNode(st.id, true);
+          });
+        }
+        searchResults.appendChild(div);
+      });
+    }
+    searchResults.classList.add('open');
+  });
+
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    searchClear.classList.remove('visible');
+    searchResults.classList.remove('open');
+    searchInput.focus();
+  });
+
+  document.getElementById('btnCore').addEventListener('click', () => focusV1(false));
+  document.getElementById('btnBay').addEventListener('click', focusV2);
+  document.getElementById('btnFit').addEventListener('click', () => fitAll(false));
+  document.getElementById('btnZoomIn').addEventListener('click', () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.3);
+  });
+  document.getElementById('btnZoomOut').addEventListener('click', () => {
+    const r = viewport.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.77);
+  });
+
+  renderMap();
+  resolveLabelCollisions();
+  syncLayerVisibility();
+  focusV1(true);
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      resolveLabelCollisions();
+      syncLayerVisibility();
+      if (activeLineFilter) applyLineFilter(activeLineFilter);
+      applyTransform(true);
+    });
+  }
+})();
+</script>
+</body>
+<!-- 2027 unified iframe edition -->
+</html>
